@@ -22,6 +22,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 body{position:fixed;inset:0}
 #app{display:flex;flex-direction:column;height:100%}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;padding-top:calc(6px + var(--sat));background:var(--panel);border-bottom:1px solid var(--line)}
+#modes{flex:1 1 100%}
+#modes button{flex:1}
 .seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .seg button{border:0;border-radius:0;min-width:58px}
 .seg button.on{background:var(--acc);color:#fff}
@@ -36,11 +38,21 @@ button:disabled{opacity:.4}
 #world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 #world img{display:block;pointer-events:none;-webkit-user-drag:none}
 #world svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-#hint{position:absolute;left:8px;top:8px;right:64px;pointer-events:none;display:flex}
+#hint{position:absolute;left:8px;top:8px;right:64px;pointer-events:none;display:flex;z-index:4}
 #hint span{background:rgba(17,24,39,.82);color:#fff;font-size:13px;padding:6px 10px;border-radius:10px;max-width:100%}
-#zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
+#zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;z-index:6}
+#routeBar{position:absolute;left:8px;right:64px;bottom:8px;display:none;flex-direction:column;gap:6px;z-index:5}
+#routeBar.show{display:flex}
+#routeBar .pill{background:rgba(17,24,39,.9);color:#fff;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.3}
+#routeBar .btns{display:flex;gap:6px}
+#routeBar .btns button{flex:1;min-height:48px;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 #zoom button{width:48px;height:48px;padding:0;font-size:22px;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 #empty{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:24px;text-align:center;color:var(--muted)}
+#live{display:flex;gap:6px;align-items:stretch;background:#eff6ff;border-top:1px solid #bfdbfe;padding:6px 8px 4px}
+#liveChips{display:flex;gap:6px;overflow-x:auto;flex:1;align-items:center;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+#liveChips button{flex:0 0 auto;min-height:40px;font-size:13px;padding:0 10px;white-space:nowrap}
+#liveChips button.go{background:#111827;color:#fff;border-color:#111827}
+#liveCopy{flex:0 0 auto;min-height:44px;padding:0 12px}
 #palette{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;padding-bottom:calc(6px + var(--sab));background:var(--panel);border-top:1px solid var(--line);touch-action:pan-x;-webkit-overflow-scrolling:touch}
 #palette button{flex:0 0 auto;width:72px;min-height:68px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;line-height:1.1}
 #palette button.on{background:var(--accbg);border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
@@ -57,18 +69,49 @@ label.lb{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border-bottom:1px solid #e5e7eb;padding:6px 4px;text-align:right}
 th:first-child,td:first-child{text-align:left}
+th.cur,td.cur{background:#dbeafe}
 tfoot td{font-weight:700}
+.chase-card{border:1px solid var(--line);border-radius:12px;padding:8px 8px 4px;margin:8px 0}
+.chase-card.cur{border-color:var(--acc);background:#f8fbff}
+.chase-h{font-weight:800;margin-bottom:4px}
+.chase-warn{font-size:13px;color:#92400e;background:#fffbeb;border-radius:8px;padding:8px;margin:6px 0}
+.step{display:flex;gap:6px;align-items:center;margin:4px 0 8px}
+.step input{flex:1;text-align:center}
+.step button{min-width:48px;padding:0}
+details#chaseOpts{margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:4px 10px 8px}
+details#chaseOpts summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{min-height:36px;font-size:13px;padding:0 10px}
 .small{font-size:12px;color:var(--muted)}
 #prevImgs img{width:100%;border:1px solid #d1d5db;border-radius:8px;margin:6px 0;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;pointer-events:auto}
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
+#boardFrame{flex:1;width:100%;border:0;min-height:0;background:#f4f5f8;display:none}
+body.mode-board #floors,
+body.mode-board #bUndo,
+body.mode-board #bSum,
+body.mode-board #bMenu,
+body.mode-board #view,
+body.mode-board #live,
+body.mode-board #palette{display:none!important}
+body.mode-board #boardFrame{display:block}
+body.mode-board #toast{display:none!important}
+@media print{
+  body.mode-board header,
+  body.mode-board #view,
+  body.mode-board #live,
+  body.mode-board #palette{display:none!important}
+  body.mode-board #boardFrame{display:block!important;position:fixed;inset:0;width:100%;height:100%;border:0}
+}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
+    <div class="seg" id="modes" role="tablist" aria-label="Část aplikace">
+      <button type="button" id="modePlan" class="on" role="tab" aria-selected="true">Půdorys</button>
+      <button type="button" id="modeBoard" role="tab" aria-selected="false">Rozvaděč</button>
+    </div>
     <div class="seg" id="floors"></div>
     <button id="bUndo" title="Zpět">↶ Zpět</button>
     <button id="bSum">Souhrn</button>
@@ -79,8 +122,21 @@ tfoot td{font-weight:700}
     <div id="empty"><div>Pro toto podlaží zatím není půdorys.</div><button class="primary" id="bLoadEmpty">📷 Nahrát fotku půdorysu</button></div>
     <div id="hint"><span id="hintTxt"></span></div>
     <div id="zoom"><button id="zIn">+</button><button id="zOut">−</button><button id="zFit" style="font-size:16px">⤢</button></div>
+    <div id="routeBar">
+      <div id="rbTxt" class="pill"></div>
+      <div class="btns">
+        <button type="button" id="rbUndo">↩ Bod</button>
+        <button type="button" id="rbCancel">Zrušit</button>
+        <button type="button" id="rbOk" class="primary">Uložit</button>
+      </div>
+    </div>
+  </div>
+  <div id="live">
+    <div id="liveChips"></div>
+    <button type="button" id="liveCopy" class="primary">Kopírovat</button>
   </div>
   <div id="palette"></div>
+  <iframe id="boardFrame" title="Rozvaděč"></iframe>
 </div>
 
 <div class="modal" id="mEdit"><div class="sheet">
@@ -95,8 +151,19 @@ tfoot td{font-weight:700}
 
 <div class="modal" id="mSum"><div class="sheet">
   <h2>Souhrn bodů</h2>
+  <p class="small" id="sumProj"></p>
   <div id="sumTable"></div>
-  <div class="row"><button class="primary" id="sShare">Sdílet souhrn (text)</button><button id="sCopy">Kopírovat</button></div>
+  <h3>Odhad drážek <span class="small">(orientační)</span></h3>
+  <p class="small">Svislé metry jsou počet prvků krát výška od podlahy. Vodorovný odhad je vzdušná čára k nejbližšímu rozvaděči, prodloužená o rezervu. Přesněji naklikáš trasy nástrojem Drážka. Do nabídky nepočítám odhad k rozvaděči a nakreslené trasy najednou, ať se metry nezdvojí.</p>
+  <div id="chaseWrap">
+    <div id="chaseFigures"></div>
+    <details id="chaseOpts">
+      <summary>Upravit výšky a rezervu</summary>
+      <div id="chaseForm"></div>
+    </details>
+    <div id="routeList"></div>
+  </div>
+  <div class="row"><button class="primary" id="sShare">Sdílet souhrn (text)</button><button id="sCopy">Kopírovat text</button></div>
   <h3>Uložit / poslat obrázky</h3>
   <div class="row" id="expRow"></div>
   <div class="row"><button class="primary" id="sAll">📤 Poslat vše (obrázky + souhrn)</button></div>
@@ -111,6 +178,10 @@ tfoot td{font-weight:700}
   <label class="lb">Velikost značek</label>
   <div class="row"><button id="mSm">− Menší</button><button id="mLg">+ Větší</button></div>
   <div class="row"><button id="mLabels">Popisky poznámek: zap</button></div>
+  <h3>Měřítko půdorysu</h3>
+  <p class="small" id="mScaleTxt"></p>
+  <div class="row"><button id="mCal">Nastavit měřítko</button><button id="mCalClear">Zrušit měřítko</button></div>
+  <p class="small">Dva body a skutečná délka, třeba šířka dveří nebo stěny. Trasy drážek kreslíš nástrojem Drážka na konci dolní lišty.</p>
   <h3>Půdorys aktuálního podlaží</h3>
   <div class="row"><button id="mLoad">📷 Nahrát / vyměnit fotku</button><button id="mRot">↻ Otočit o 90°</button></div>
   <div class="row"><button id="mOrig">Obnovit původní půdorys</button></div>
@@ -129,6 +200,14 @@ tfoot td{font-weight:700}
 </div></div>
 <input type="file" id="fileImg" accept="image/*" style="display:none">
 <input type="file" id="fileJson" accept="application/json,.json" style="display:none">
+<div class="modal" id="mScale"><div class="sheet">
+  <h2>Skutečná vzdálenost</h2>
+  <p class="small">Na půdorysu jsou dva body. Zadej, kolik metrů je mezi nimi ve skutečnosti – třeba šířka dveří nebo délka stěny.</p>
+  <div class="chips" id="scaleChips"></div>
+  <label class="lb">Délka v metrech</label>
+  <input type="text" inputmode="decimal" id="scaleM" placeholder="např. 0,90" autocomplete="off" enterkeyhint="done">
+  <div class="row"><button type="button" id="scaleCancel">Zrušit</button><button type="button" class="primary" id="scaleOk">Uložit měřítko</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -158,8 +237,20 @@ const SYMS = [
  {k:"rd",  n:"Rozvaděč (RD)", s:"Rozvaděč", c:C.r, p:[{d:"M-1.1,-0.65 H1.1 V0.65 H-1.1 Z"},{d:"M-1.1,0.65 L1.1,-0.65 V0.65 Z",f:1}], t:{x:0,y:-1.0,v:"RD",z:0.6,o:1}}
 ];
 const SYM = Object.fromEntries(SYMS.map(s=>[s.k,s]));
-const TOOLS = [{k:"pan",n:"Posun plánu",s:"Ruka"}, ...SYMS, {k:"del",n:"Guma – ťukni na značku",s:"Guma"}];
+const TOOLS = [{k:"pan",n:"Posun plánu",s:"Ruka"}, ...SYMS, {k:"del",n:"Guma – značka nebo trasa",s:"Guma"}, {k:"drazka",n:"Kreslit trasu drážky",s:"Drážka"}, {k:"meritko",n:"Měřítko dvěma body",s:"Měřítko"}];
 const NOTE_CHIPS = ["nad linkou","nad pracovní deskou","u postele","pod TV","h = 30 cm","h = 110 cm","h = 120 cm","na strop","venkovní","pro spotřebič"];
+/* Výšky svislých drážek od podlahy. Stejná hodnota platí pro celou skupinu značek. */
+const HEIGHT_GROUPS = [
+  {id:"zas", n:"Zásuvky", hint:"230 V, dvojzásuvka, IP44 i 400 V. Svislá drážka od podlahy.", keys:["z","z2","zip","z400"], def:0.30, presets:[0,0.15,0.30,0.40,1.10]},
+  {id:"dat", n:"Data a TV", hint:"LAN a TV/SAT.", keys:["lan","tv"], def:0.30, presets:[0.30,0.40,1.10]},
+  {id:"vyp", n:"Vypínače", hint:"č. 1, 5, 6 a 7.", keys:["v1","v5","v6","v7"], def:1.20, presets:[0.90,1.05,1.10,1.20,1.50]},
+  {id:"sst", n:"Světlo stropní", hint:"0 = kabel ve stropě, do drážek ve zdi se nepočítá.", keys:["ss"], def:0, presets:[0,2.50,2.60,2.70]},
+  {id:"ssn", n:"Světlo nástěnné", hint:"Svislá drážka od podlahy ke svítidlu.", keys:["sn"], def:1.70, presets:[1.40,1.50,1.70,2.00]},
+  {id:"rd",  n:"Rozvaděč", hint:"Od podlahy ke skříni. Dej 0, pokud ji nechceš počítat.", keys:["rd"], def:1.40, presets:[0,0.30,1.20,1.40,1.60]}
+];
+const GROUP_BY_KEY = {};
+HEIGHT_GROUPS.forEach(g=>g.keys.forEach(k=>{ GROUP_BY_KEY[k]=g; }));
+const SCALE_PRESETS = [0.60,0.70,0.80,0.90,1.00,1.20,2.00,2.50,3.00];
 
 /* ---------- stav ---------- */
 const LS = "gchz_v1_";
@@ -167,19 +258,68 @@ let st = load();
 let undoStack = [];
 let tool = "pan";
 let selId = null;
+let draftPts = [];
+let calP1 = null;
+let calP2 = null;
 const imgSize = {};
 let cam = {x:0,y:0,s:1};
 const $ = id=>document.getElementById(id);
 const view=$("view"), world=$("world"), plan=$("plan"), ov=$("ov");
 
+function defaultChase(){
+  const heights={};
+  HEIGHT_GROUPS.forEach(g=>{ heights[g.id]=g.def; });
+  return {heights, roomH:2.6, horizFactor:1.3};
+}
+function clampNum(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function round2(v){ return Math.round(v*100)/100; }
+/* Doplní jen chybějící pole. Značky, poznámky a názvy zakázek nechává být. */
+function normalize(s){
+  if(!s || typeof s!=="object") s={project:DEFAULT_PROJECT, cur:"1NP", size:1.8, labels:true, nextId:1, floors:{}};
+  if(!s.floors || typeof s.floors!=="object") s.floors={};
+  FLOORS.forEach(f=>{
+    if(!s.floors[f] || typeof s.floors[f]!=="object") s.floors[f]={items:[], custom:false};
+    const fl=s.floors[f];
+    if(!Array.isArray(fl.items)) fl.items=[];
+    if(!Array.isArray(fl.routes)) fl.routes=[];
+    fl.routes=fl.routes.filter(r=>r && Array.isArray(r.pts) && r.pts.length>=2 && r.pts.every(p=>p && isFinite(Number(p.x)) && isFinite(Number(p.y)))).map(r=>({
+      id:r.id, pts:r.pts.map(p=>({x:Number(p.x), y:Number(p.y)}))
+    }));
+    if(fl.scale!=null){
+      const m=Number(fl.scale.mPerPx);
+      if(!(m>0) || !isFinite(m)) fl.scale=null;
+      else{
+        const sc={mPerPx:m};
+        if(isFinite(Number(fl.scale.meters)) && Number(fl.scale.meters)>0) sc.meters=Number(fl.scale.meters);
+        ["p1","p2"].forEach(k=>{
+          const p=fl.scale[k];
+          if(p && isFinite(Number(p.x)) && isFinite(Number(p.y))) sc[k]={x:Number(p.x), y:Number(p.y)};
+        });
+        fl.scale=sc;
+      }
+    }
+  });
+  const d=defaultChase();
+  if(!s.chase || typeof s.chase!=="object") s.chase={};
+  if(!s.chase.heights || typeof s.chase.heights!=="object") s.chase.heights={};
+  HEIGHT_GROUPS.forEach(g=>{
+    const v=Number(s.chase.heights[g.id]);
+    s.chase.heights[g.id]=(isFinite(v) && v>=0) ? clampNum(v,0,8) : d.heights[g.id];
+  });
+  const rh=Number(s.chase.roomH);
+  s.chase.roomH=(isFinite(rh) && rh>0) ? clampNum(rh,1,6) : d.roomH;
+  const hf=Number(s.chase.horizFactor);
+  s.chase.horizFactor=(isFinite(hf) && hf>0) ? clampNum(hf,1,3) : d.horizFactor;
+  if(!FLOORS.includes(s.cur)) s.cur="1NP";
+  return s;
+}
 function load(){
   let s=null; try{ s=JSON.parse(localStorage.getItem(LS+"state")||"null"); }catch(e){}
   if(!s||!s.floors) s={project:DEFAULT_PROJECT, cur:"1NP", size:1.8, labels:true, nextId:1, floors:{}};
-  FLOORS.forEach(f=>{ if(!s.floors[f]) s.floors[f]={items:[],custom:false}; });
-  return s;
+  return normalize(s);
 }
 let saveT=null;
-function save(){ dataVer++; clearTimeout(saveT); saveT=setTimeout(saveNow,150); }
+function save(){ dataVer++; updLive(); clearTimeout(saveT); saveT=setTimeout(saveNow,150); }
 function saveNow(){
   try{ localStorage.setItem(LS+"state", JSON.stringify(st)); }
   catch(e){ toast("⚠️ Nepodařilo se uložit do telefonu – udělej export/zálohu!"); }
@@ -192,12 +332,133 @@ function snapshot(){ undoStack.push(JSON.stringify(st.floors)); if(undoStack.len
 function undo(){
   if(!undoStack.length) return;
   const prev=JSON.parse(undoStack.pop());
-  FLOORS.forEach(f=>{ st.floors[f].items=prev[f].items; });
-  selId=null; save(); render(); updUndo(); toast("Vráceno zpět");
+  FLOORS.forEach(f=>{
+    if(!prev[f]) return;
+    st.floors[f].items=prev[f].items||[];
+    st.floors[f].routes=Array.isArray(prev[f].routes)? prev[f].routes : [];
+    st.floors[f].scale=prev[f].scale || null;
+  });
+  selId=null; draftPts=[]; calP1=null; calP2=null;
+  save(); render(); updUndo(); updHint(); updRouteBar(); toast("Vráceno zpět");
 }
 function updUndo(){ $("bUndo").disabled=!undoStack.length; }
 const items=()=>st.floors[st.cur].items;
 function unit(){ const z=imgSize[st.cur]; return z? Math.max(z.w,z.h)*st.size/100 : 20; }
+
+function fmtNum(n, digits){
+  return Number(n).toLocaleString("cs-CZ",{minimumFractionDigits:digits, maximumFractionDigits:digits});
+}
+function fmtM(n){
+  if(n==null || !isFinite(n)) return "–";
+  return fmtNum(n, 2)+" m";
+}
+function parseDec(str){
+  if(str==null) return NaN;
+  const t=String(str).trim().replace(/\s/g,"").replace(",",".");
+  if(!t || t==="." || t==="-" || t==="-.") return NaN;
+  const n=Number(t);
+  return n;
+}
+function groupHeight(id){
+  const h=st.chase && st.chase.heights && Number(st.chase.heights[id]);
+  return (isFinite(h) && h>=0) ? h : 0;
+}
+function floorScale(f){
+  const sc=st.floors[f] && st.floors[f].scale;
+  return (sc && sc.mPerPx>0) ? sc : null;
+}
+function floorRoutes(f){ return (st.floors[f] && Array.isArray(st.floors[f].routes)) ? st.floors[f].routes : []; }
+function polyLenPx(pts){
+  let d=0;
+  for(let i=1;i<pts.length;i++) d+=Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y);
+  return d;
+}
+function pointAtHalf(pts){
+  let half=polyLenPx(pts)/2;
+  for(let i=1;i<pts.length;i++){
+    const d=Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y);
+    if(d>=half){
+      const t=d ? half/d : 0;
+      return {x:pts[i-1].x+(pts[i].x-pts[i-1].x)*t, y:pts[i-1].y+(pts[i].y-pts[i-1].y)*t};
+    }
+    half-=d;
+  }
+  const p=pts[pts.length-1] || {x:0,y:0};
+  return {x:p.x, y:p.y};
+}
+function routeMeters(f, pts){
+  const px=polyLenPx(pts);
+  const sc=floorScale(f);
+  return {px, meters: sc ? px*sc.mPerPx : null};
+}
+function allocId(){
+  let max=Math.max(1, st.nextId||1);
+  FLOORS.forEach(f=>{
+    st.floors[f].items.forEach(i=>{ if(typeof i.id==="number" && i.id>=max) max=i.id+1; });
+    floorRoutes(f).forEach(r=>{ if(typeof r.id==="number" && r.id>=max) max=r.id+1; });
+  });
+  st.nextId=max+1;
+  return max;
+}
+function verticalDetail(f){
+  const groups=HEIGHT_GROUPS.map(g=>({id:g.id, n:g.n, height:groupHeight(g.id), count:0, meters:0}));
+  const byId=Object.fromEntries(groups.map(g=>[g.id,g]));
+  let meters=0;
+  for(const it of st.floors[f].items){
+    const g=GROUP_BY_KEY[it.t];
+    if(!g || !byId[g.id]) continue;
+    const row=byId[g.id];
+    row.count++;
+    row.meters+=row.height;
+    meters+=row.height;
+  }
+  return {groups:groups.filter(g=>g.count>0), meters};
+}
+function horizontalDetail(f){
+  const factor=st.chase && st.chase.horizFactor>0 ? st.chase.horizFactor : 1.3;
+  const items=st.floors[f].items.filter(it=>SYM[it.t]);
+  const rds=items.filter(it=>it.t==="rd");
+  const others=items.filter(it=>it.t!=="rd");
+  const sc=floorScale(f);
+  if(!sc) return {status:"noscale", meters:null, straight:null, points:others.length, factor};
+  if(!rds.length) return {status:"nord", meters:null, straight:null, points:others.length, factor};
+  if(!others.length) return {status:"nopoints", meters:0, straight:0, points:0, factor};
+  let straightPx=0;
+  for(const it of others){
+    let best=Infinity;
+    for(const rd of rds){
+      const d=Math.hypot(it.x-rd.x, it.y-rd.y);
+      if(d<best) best=d;
+    }
+    straightPx+=best;
+  }
+  const straight=straightPx*sc.mPerPx;
+  return {status:"ok", meters:straight*factor, straight, points:others.length, factor};
+}
+function routesDetail(f){
+  const routes=floorRoutes(f);
+  let px=0;
+  for(const r of routes) px+=polyLenPx(r.pts);
+  const sc=floorScale(f);
+  return {count:routes.length, px, meters: sc ? px*sc.mPerPx : null};
+}
+function floorChase(f){
+  const vertical=verticalDetail(f);
+  const horizontal=horizontalDetail(f);
+  const routes=routesDetail(f);
+  let offer=vertical.meters, offerNote="jen svislé drážky";
+  if(routes.count && routes.meters!=null){
+    offer=vertical.meters+routes.meters;
+    offerNote="svislé drážky + zakreslené trasy";
+  } else if(horizontal.status==="ok"){
+    offer=vertical.meters+horizontal.meters;
+    offerNote="svislé drážky + orientační vedení k rozvaděči";
+  } else if(routes.count && routes.meters==null){
+    offerNote="jen svislé drážky, trasy ještě nemají metry";
+  }
+  return {vertical, horizontal, routes, offer, offerNote, scale:floorScale(f)};
+}
+function rotXY(x,y,H){ return {x:H-y, y:x}; }
 
 /* ---------- vykreslení značek (SVG i canvas ze stejné definice) ---------- */
 function symSVG(sym,x,y,u,extra){
@@ -226,13 +487,46 @@ function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 function iconSVG(k){
   if(k==="pan") return `<svg viewBox="-1.5 -1.5 3 3"><path d="M0,-1.2 V1.2 M-1.2,0 H1.2 M-0.35,-0.85 L0,-1.2 L0.35,-0.85 M-0.35,0.85 L0,1.2 L0.35,0.85 M-0.85,-0.35 L-1.2,0 L-0.85,0.35 M0.85,-0.35 L1.2,0 L0.85,0.35" stroke="#374151" stroke-width="0.14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   if(k==="del") return `<svg viewBox="-1.5 -1.5 3 3"><path d="M-0.9,-0.7 H0.9 M-0.35,-0.7 V-1 H0.35 V-0.7 M-0.7,-0.7 L-0.55,1.1 H0.55 L0.7,-0.7" stroke="#b91c1c" stroke-width="0.14" fill="none" stroke-linejoin="round"/></svg>`;
+  if(k==="drazka") return `<svg viewBox="-1.5 -1.5 3 3"><path d="M-1.1,0.9 L-0.15,0.9 L0.2,0.05 L1.05,-0.75" stroke="#6d28d9" stroke-width="0.18" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-1.1" cy="0.9" r="0.16" fill="#6d28d9"/><circle cx="1.05" cy="-0.75" r="0.16" fill="#6d28d9"/></svg>`;
+  if(k==="meritko") return `<svg viewBox="-1.5 -1.5 3 3"><path d="M-1.05,0.15 H1.05 M-1.05,-0.25 V0.55 M1.05,-0.25 V0.55 M-0.35,0.15 V-0.15 M0.35,0.15 V-0.15 M0,0.15 V-0.35" stroke="#0891b2" stroke-width="0.14" fill="none" stroke-linecap="round"/></svg>`;
   return `<svg viewBox="-1.5 -1.5 3 3">${symSVG(SYM[k],0,0,1)}</svg>`;
+}
+function svgPoly(pts, color, sw, dash){
+  if(!pts || pts.length<2) return "";
+  const d=pts.map((p,i)=>(i?"L":"M")+p.x+","+p.y).join(" ");
+  const dashA=dash ? ` stroke-dasharray="${(sw*1.7).toFixed(2)} ${(sw*1.15).toFixed(2)}"` : "";
+  return `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="${(sw*2.6).toFixed(2)}" stroke-linejoin="round" stroke-linecap="round"/>`+
+         `<path d="${d}" fill="none" stroke="${color}" stroke-width="${sw.toFixed(2)}" stroke-linejoin="round" stroke-linecap="round"${dashA}/>`;
+}
+function svgDots(pts, color, r){
+  return pts.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${r.toFixed(2)}" fill="${color}" stroke="#fff" stroke-width="${(r*0.4).toFixed(2)}"/>`).join("");
+}
+function svgLenLabel(x, y, text, fs, color){
+  const tw=text.length*fs*0.56+fs*0.4;
+  return `<g><rect x="${x-tw/2}" y="${y-fs*0.72}" width="${tw}" height="${fs*1.44}" rx="${fs*0.28}" fill="rgba(255,255,255,.94)" stroke="${color}" stroke-width="${Math.max(1,fs*0.08)}"/>`+
+    `<text x="${x}" y="${y}" font-size="${fs}" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" fill="${color}">${esc(text)}</text></g>`;
 }
 function render(){
   const f=st.cur, z=imgSize[f];
   if(!z){ ov.innerHTML=""; return; }
   ov.setAttribute("width",z.w); ov.setAttribute("height",z.h); ov.setAttribute("viewBox",`0 0 ${z.w} ${z.h}`);
-  const u=unit(); let h="";
+  const u=unit(); const sw=Math.max(z.w,z.h)*0.0042; let h="";
+  const sc=floorScale(f);
+  if(sc && sc.p1 && sc.p2){
+    h+=svgPoly([sc.p1, sc.p2], "#0891b2", sw*0.72, true);
+    if(sc.meters){
+      const fs=Math.max(sw*2.6, u*0.42);
+      h+=svgLenLabel((sc.p1.x+sc.p2.x)/2, (sc.p1.y+sc.p2.y)/2, "měřítko "+fmtM(sc.meters), fs, "#0e7490");
+    }
+  }
+  for(const rt of floorRoutes(f)){
+    h+=svgPoly(rt.pts, "#6d28d9", sw, false);
+    const len=routeMeters(f, rt.pts);
+    if(len.meters!=null){
+      const mid=pointAtHalf(rt.pts);
+      h+=svgLenLabel(mid.x, mid.y, fmtM(len.meters), Math.max(sw*2.8, u*0.46), "#4c1d95");
+    }
+  }
   for(const it of items()){
     const sym=SYM[it.t]; if(!sym) continue;
     if(it.id===selId) h+=`<circle cx="${it.x}" cy="${it.y}" r="${u*1.7}" fill="none" stroke="#f59e0b" stroke-width="${u*0.22}" stroke-dasharray="${u*0.5} ${u*0.3}"/>`;
@@ -243,6 +537,17 @@ function render(){
          `<text x="${it.x+u*1.35+fs*0.3}" y="${it.y}" font-size="${fs}" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" fill="#111827">${esc(it.note)}</text></g>`;
     }
   }
+  if(tool==="drazka" && draftPts.length){
+    h+=svgPoly(draftPts, "#6d28d9", sw, true);
+    h+=svgDots(draftPts, "#6d28d9", sw*1.7);
+    if(draftPts.length>=2){
+      const len=routeMeters(f, draftPts);
+      const mid=pointAtHalf(draftPts);
+      const label=len.meters!=null ? fmtM(len.meters) : "bez měřítka";
+      h+=svgLenLabel(mid.x, mid.y, label, Math.max(sw*2.8, u*0.46), "#4c1d95");
+    }
+  }
+  if(tool==="meritko" && calP1) h+=svgDots([calP1].concat(calP2?[calP2]:[]), "#0891b2", sw*2.1);
   ov.innerHTML=h;
 }
 function applyCam(){ world.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.s})`; }
@@ -262,15 +567,18 @@ function zoomAt(px,py,factor){
 
 /* ---------- podlaží a obrázky ---------- */
 function showFloor(f, keepCam){
+  if(f!==st.cur && draftPts.length) toast("Nedokončenou trasu jsem při přepnutí podlaží zahodil");
+  if(f!==st.cur){ draftPts=[]; calP1=null; calP2=null; }
   st.cur=f; selId=null; save();
   document.querySelectorAll("#floors button").forEach(b=>b.classList.toggle("on",b.dataset.f===f));
   const src=imgSrc(f);
-  if(!src){ plan.removeAttribute("src"); delete imgSize[f]; world.style.display="none"; $("empty").style.display="flex"; render(); updHint(); return; }
+  if(!src){ plan.removeAttribute("src"); delete imgSize[f]; world.style.display="none"; $("empty").style.display="flex"; render(); updHint(); updRouteBar(); return; }
   $("empty").style.display="none"; world.style.display="block";
   const onl=()=>{ imgSize[f]={w:plan.naturalWidth,h:plan.naturalHeight};
-    plan.width=plan.naturalWidth; plan.height=plan.naturalHeight; render(); if(!keepCam) fit(); updHint(); };
+    plan.width=plan.naturalWidth; plan.height=plan.naturalHeight; render(); if(!keepCam) fit(); updHint(); updRouteBar(); };
   if(plan.getAttribute("src")===src && plan.complete && plan.naturalWidth){ onl(); }
   else { plan.onload=onl; plan.src=src; }
+  updRouteBar();
 }
 function loadImageFile(file){
   const url=URL.createObjectURL(file); const im=new Image();
@@ -282,10 +590,13 @@ function loadImageFile(file){
     let q=0.85, d=cv.toDataURL("image/jpeg",q);
     while(d.length>1500000 && q>0.4){ q-=0.1; d=cv.toDataURL("image/jpeg",q); }
     URL.revokeObjectURL(url);
-    const f=st.cur, had=items().length;
+    const f=st.cur, had=items().length, hadScale=!!st.floors[f].scale;
     try{ localStorage.setItem(LS+"img_"+f,d); }catch(e){ toast("⚠️ Fotka je moc velká pro uložení v telefonu"); return; }
-    st.floors[f].custom=true; save(); delete imgSize[f]; showFloor(f);
-    toast(had? "Půdorys vyměněn – zkontroluj polohu značek":"Půdorys nahrán");
+    st.floors[f].custom=true;
+    st.floors[f].scale=null;
+    draftPts=[]; calP1=null; calP2=null;
+    save(); delete imgSize[f]; showFloor(f);
+    toast(had||hadScale ? "Půdorys vyměněn – zkontroluj značky a znovu nastav měřítko" : "Půdorys nahrán");
   };
   im.onerror=()=>toast("Fotku se nepodařilo načíst");
   im.src=url;
@@ -312,7 +623,17 @@ function rotateFloor(){
     const d=cv.toDataURL("image/jpeg",0.88);
     try{ localStorage.setItem(LS+"img_"+f,d); }catch(e){ toast("⚠️ Nelze uložit otočený půdorys"); return; }
     snapshot();
-    const H=im.height; st.floors[f].items.forEach(it=>{ const x=it.x; it.x=H-it.y; it.y=x; });
+    const H=im.height;
+    st.floors[f].items.forEach(it=>{ const p=rotXY(it.x,it.y,H); it.x=p.x; it.y=p.y; });
+    floorRoutes(f).forEach(r=>{ r.pts=r.pts.map(p=>rotXY(p.x,p.y,H)); });
+    if(st.floors[f].scale){
+      const sc=st.floors[f].scale;
+      if(sc.p1) sc.p1=rotXY(sc.p1.x, sc.p1.y, H);
+      if(sc.p2) sc.p2=rotXY(sc.p2.x, sc.p2.y, H);
+    }
+    draftPts=draftPts.map(p=>rotXY(p.x,p.y,H));
+    if(calP1) calP1=rotXY(calP1.x, calP1.y, H);
+    if(calP2) calP2=rotXY(calP2.x, calP2.y, H);
     st.floors[f].custom=true; save(); delete imgSize[f]; showFloor(f);
   }; im.src=src;
 }
@@ -327,12 +648,12 @@ function hitTest(cx,cy){
   return best;
 }
 view.addEventListener("pointerdown",e=>{
-  if(e.target.closest("#zoom")||e.target.closest("#empty")) return;
+  if(e.target.closest("#zoom")||e.target.closest("#empty")||e.target.closest("#routeBar")) return;
   if(!imgSize[st.cur]) return;
   view.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===1){
-    const hit=(tool==="pan")?hitTest(e.clientX,e.clientY):hitTest(e.clientX,e.clientY);
+    const hit=(tool==="drazka"||tool==="meritko") ? null : hitTest(e.clientX,e.clientY);
     gest={type:"one", sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, hit, moved:false, dragging:false, t:Date.now()};
   } else if(ptrs.size===2){
     if(gest&&gest.dragging){ save(); render(); }
@@ -379,14 +700,135 @@ view.addEventListener("wheel",e=>{ e.preventDefault(); const r=view.getBoundingC
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
 document.addEventListener("dblclick",e=>e.preventDefault());
 
+function distToSeg(px,py,ax,ay,bx,by){
+  const dx=bx-ax, dy=by-ay, l2=dx*dx+dy*dy;
+  if(l2===0) return Math.hypot(px-ax,py-ay);
+  let t=((px-ax)*dx+(py-ay)*dy)/l2;
+  t=Math.max(0, Math.min(1, t));
+  return Math.hypot(px-(ax+t*dx), py-(ay+t*dy));
+}
+function hitRoute(cx,cy){
+  const z=imgSize[st.cur]; if(!z) return null;
+  const p=toImg(cx,cy);
+  const tol=Math.max(Math.max(z.w,z.h)*0.012, 22/cam.s);
+  let best=null, bd=tol;
+  for(const r of floorRoutes(st.cur)){
+    const pts=r.pts;
+    for(let i=1;i<pts.length;i++){
+      const d=distToSeg(p.x,p.y,pts[i-1].x,pts[i-1].y,pts[i].x,pts[i].y);
+      if(d<bd){ bd=d; best=r.id; }
+    }
+  }
+  return best;
+}
+function deleteRoute(id){
+  const before=floorRoutes(st.cur).length;
+  snapshot();
+  st.floors[st.cur].routes=floorRoutes(st.cur).filter(r=>String(r.id)!==String(id));
+  if(st.floors[st.cur].routes.length===before){ undoStack.pop(); updUndo(); return; }
+  save(); render(); updHint();
+  toast("Trasa smazána");
+}
+function addDraftPoint(cx,cy){
+  const p=toImg(cx,cy), z=imgSize[st.cur];
+  if(!z || p.x<0||p.y<0||p.x>z.w||p.y>z.h) return;
+  let x=p.x, y=p.y;
+  const near=hitTest(cx,cy);
+  if(near){ x=near.x; y=near.y; }
+  x=Math.round(x); y=Math.round(y);
+  const last=draftPts[draftPts.length-1];
+  if(last && Math.hypot(last.x-x, last.y-y)<3) return;
+  draftPts.push({x,y});
+  render(); updHint(); updRouteBar();
+  if(navigator.vibrate) navigator.vibrate(8);
+}
+function saveDraft(){
+  if(draftPts.length<2 || polyLenPx(draftPts)<2){ toast("Trasa potřebuje aspoň dva body"); return; }
+  snapshot();
+  const pts=draftPts.map(p=>({x:p.x,y:p.y}));
+  st.floors[st.cur].routes.push({id:allocId(), pts});
+  draftPts=[];
+  save(); render(); updHint(); updRouteBar();
+  const len=routeMeters(st.cur, pts);
+  toast(len.meters!=null ? "Trasa uložena: "+fmtM(len.meters) : "Trasa uložena. Pro metry nastav měřítko.");
+}
+function addCalPoint(cx,cy){
+  const p=toImg(cx,cy), z=imgSize[st.cur];
+  if(!z || p.x<0||p.y<0||p.x>z.w||p.y>z.h) return;
+  const pt={x:Math.round(p.x), y:Math.round(p.y)};
+  if(!calP1){
+    calP1=pt; calP2=null; render(); updHint(); updRouteBar();
+    toast("Teď druhý bod");
+    return;
+  }
+  const d=Math.hypot(pt.x-calP1.x, pt.y-calP1.y);
+  if(d<8){ toast("Body jsou moc blízko. Vyber delší úsek, třeba šířku dveří."); return; }
+  calP2=pt;
+  $("scaleM").value="";
+  $("mScale").classList.add("show");
+  render(); updRouteBar();
+  setTimeout(()=>{ try{ $("scaleM").focus(); }catch(e){} }, 60);
+}
+function cancelScale(){
+  calP1=null; calP2=null;
+  $("mScale").classList.remove("show");
+  render(); updHint(); updRouteBar();
+}
+function commitScale(){
+  if(!calP1||!calP2){ cancelScale(); return; }
+  const meters=parseDec($("scaleM").value);
+  if(!(meters>0) || meters>100){ toast("Zadej skutečnou délku v metrech, třeba 0,90"); return; }
+  const d=Math.hypot(calP2.x-calP1.x, calP2.y-calP1.y);
+  if(d<8){ toast("Body jsou moc blízko"); return; }
+  const mPerPx=meters/d;
+  snapshot();
+  st.floors[st.cur].scale={mPerPx, meters, p1:{x:calP1.x,y:calP1.y}, p2:{x:calP2.x,y:calP2.y}};
+  const z=imgSize[st.cur];
+  calP1=null; calP2=null;
+  $("mScale").classList.remove("show");
+  save(); render(); updHint(); updRouteBar();
+  if(z){
+    const long=Math.max(z.w,z.h)*mPerPx;
+    if(long<1.5 || long>60) toast("Měřítko uloženo, ale dlouhá strana plánu vychází na "+fmtM(long)+". Zkontroluj ho.");
+    else toast("Měřítko uloženo podle "+fmtM(meters));
+  } else toast("Měřítko uloženo");
+}
+function clearScale(){
+  if(!st.floors[st.cur].scale){ toast("Měřítko na tomto podlaží není nastavené"); return; }
+  snapshot();
+  st.floors[st.cur].scale=null;
+  save(); render(); updHint();
+  toast("Měřítko zrušeno");
+}
+function beginScale(){
+  $("mSum").classList.remove("show");
+  $("mMenu").classList.remove("show");
+  if(!imgSize[st.cur]){ toast("Nejdřív nahraj půdorys"); return; }
+  calP1=null; calP2=null;
+  selectTool("meritko");
+  toast("Ťukni dva body známé vzdálenosti");
+}
+function beginRoutes(){
+  $("mSum").classList.remove("show");
+  $("mMenu").classList.remove("show");
+  if(!imgSize[st.cur]){ toast("Nejdřív nahraj půdorys"); return; }
+  selectTool("drazka");
+}
 function tap(cx,cy,hit){
-  if(tool==="del"){ if(hit){ snapshot(); st.floors[st.cur].items=items().filter(i=>i!==hit); save(); render(); toast("Smazáno: "+SYM[hit.t].n); } return; }
+  if(tool==="drazka"){ addDraftPoint(cx,cy); return; }
+  if(tool==="meritko"){ addCalPoint(cx,cy); return; }
+  if(tool==="del"){
+    if(hit){ snapshot(); st.floors[st.cur].items=items().filter(i=>i!==hit); save(); render(); toast("Smazáno: "+SYM[hit.t].n); return; }
+    const rid=hitRoute(cx,cy);
+    if(rid!=null) deleteRoute(rid);
+    return;
+  }
   if(hit){ openEdit(hit); return; }
   if(tool==="pan"){ toast("Vyber dole značku a ťukni do plánu"); return; }
   const p=toImg(cx,cy), z=imgSize[st.cur];
   if(p.x<0||p.y<0||p.x>z.w||p.y>z.h) return;
   snapshot();
-  items().push({id:st.nextId++, t:tool, x:Math.round(p.x), y:Math.round(p.y), note:""});
+  items().push({id:allocId(), t:tool, x:Math.round(p.x), y:Math.round(p.y), note:""});
   save(); render(); updHint();
   if(navigator.vibrate) navigator.vibrate(10);
 }
@@ -421,32 +863,197 @@ function counts(){
   return r;
 }
 function sumText(){
-  const c=counts(); let t=`${st.project} – soupis elektro bodů (${new Date().toLocaleDateString("cs-CZ")})\n`;
-  t+=`Druh: ${FLOORS.join(" / ")} / celkem\n`;
+  const c=counts();
+  const date=new Date().toLocaleDateString("cs-CZ");
+  let t=`${st.project} – soupis elektro (${date})\n`;
+  t+=`Počty prvků (${FLOORS.join(" / ")} / celkem)\n`;
+  const ft={}; FLOORS.forEach(f=>ft[f]=0);
   let tot=0;
-  SYMS.forEach(s=>{ const row=FLOORS.map(f=>c[s.k][f]); const sm=row.reduce((a,b)=>a+b,0); if(sm){ tot+=sm; t+=`${s.n}: ${row.join(" / ")} / ${sm} ks\n`; } });
-  t+=`Celkem bodů: ${tot}\n`;
-  FLOORS.forEach(f=>{ const n=st.floors[f].items.filter(i=>i.note); if(n.length){ t+=`\nPoznámky ${f}:\n`; n.forEach(i=>t+=`- ${SYM[i.t].n}: ${i.note}\n`); } });
+  SYMS.forEach(s=>{
+    const row=FLOORS.map(f=>c[s.k][f]||0);
+    const sm=row.reduce((a,b)=>a+b,0);
+    if(!sm) return;
+    tot+=sm;
+    row.forEach((v,i)=>{ ft[FLOORS[i]]+=v; });
+    t+=`${s.n}: ${row.join(" / ")} / ${sm} ks\n`;
+  });
+  t+=`Celkem bodů: ${FLOORS.map(f=>ft[f]).join(" / ")} / ${tot} ks\n`;
+  t+=`\nOdhad drážek (orientační, není to zaměření na stavbě)\n`;
+  t+=`Svislé drážky počítám jako počet prvků krát výška od podlahy.\n`;
+  HEIGHT_GROUPS.forEach(g=>{ t+=`- ${g.n}: ${fmtM(groupHeight(g.id))}\n`; });
+  t+=`- Výška místnosti: ${fmtM(st.chase.roomH)} (sama se do drážek nepřičítá)\n`;
+  t+=`- Rezerva k rozvaděči: ${fmtNum(st.chase.horizFactor,2)}× vzdušná čára\n`;
+  let sumV=0, sumOffer=0, sumRoutes=0, sumH=0, hFloors=0, routesKnown=true;
+  FLOORS.forEach(f=>{
+    const ch=floorChase(f);
+    t+=`\n${FLOOR_NAMES[f]||f}\n`;
+    if(!ch.vertical.groups.length) t+=`Žádné prvky.\n`;
+    else ch.vertical.groups.forEach(g=>{
+      t+=`- ${g.n}: ${g.count} × ${fmtM(g.height)} = ${fmtM(g.meters)}\n`;
+    });
+    t+=`Svislé drážky: ${fmtM(ch.vertical.meters)}\n`;
+    if(ch.horizontal.status==="ok"){
+      t+=`Vodorovně k rozvaděči (orientačně): ${ch.horizontal.points} prvků, vzdušná čára ${fmtM(ch.horizontal.straight)} × ${fmtNum(ch.horizontal.factor,2)} = ${fmtM(ch.horizontal.meters)}\n`;
+      sumH+=ch.horizontal.meters; hFloors++;
+    } else if(ch.horizontal.status==="noscale") t+=`Vodorovný odhad: chybí měřítko půdorysu.\n`;
+    else if(ch.horizontal.status==="nord") t+=`Vodorovný odhad: na podlaží není zakreslený rozvaděč.\n`;
+    else t+=`Vodorovný odhad: k rozvaděči nevede žádný další prvek.\n`;
+    if(!ch.routes.count) t+=`Zakreslené trasy: 0\n`;
+    else if(ch.routes.meters==null){ t+=`Zakreslené trasy: ${ch.routes.count} (bez metrů, chybí měřítko)\n`; routesKnown=false; }
+    else { t+=`Zakreslené trasy: ${ch.routes.count}, délka ${fmtM(ch.routes.meters)}\n`; sumRoutes+=ch.routes.meters; }
+    t+= ch.scale
+      ? `Měřítko je nastavené${ch.scale.meters ? " (kalibrace "+fmtM(ch.scale.meters)+")" : ""}.\n`
+      : `Měřítko není nastavené.\n`;
+    t+=`Do nabídky za ${f}: ${fmtM(ch.offer)} (${ch.offerNote}).\n`;
+    if(ch.routes.count && ch.horizontal.status==="ok") t+=`Odhad k rozvaděči a nakreslené trasy jsem nesčítal dohromady, ať se metry nezdvojí.\n`;
+    sumV+=ch.vertical.meters;
+    sumOffer+=ch.offer;
+  });
+  t+=`\nCelkem svislé drážky: ${fmtM(sumV)}\n`;
+  if(hFloors) t+=`Celkem orientačně k rozvaděči: ${fmtM(sumH)}\n`;
+  if(routesKnown) t+=`Celkem zakreslené trasy: ${fmtM(sumRoutes)}\n`;
+  t+=`Celkem do nabídky: ${fmtM(sumOffer)}\n`;
+  t+=`Kde jsou nakreslené trasy, beru do nabídky svislé plus trasy. Kde trasy nejsou a je rozvaděč i měřítko, beru svislé plus orientační vedení k rozvaděči. Jinak jen svislé.\n`;
+  FLOORS.forEach(f=>{
+    const n=st.floors[f].items.filter(i=>i.note && SYM[i.t]);
+    if(n.length){ t+=`\nPoznámky ${f}:\n`; n.forEach(i=>{ t+=`- ${SYM[i.t].n}: ${i.note}\n`; }); }
+  });
   return t;
 }
-function openSum(){
-  const c=counts(); let h=`<table><thead><tr><th>Druh</th>${FLOORS.map(f=>`<th>${f}</th>`).join("")}<th>Celkem</th></tr></thead><tbody>`;
+function renderSumTable(){
+  const c=counts();
+  let h=`<table><thead><tr><th>Druh</th>${FLOORS.map(f=>`<th class="${f===st.cur?"cur":""}">${f}</th>`).join("")}<th>Celkem</th></tr></thead><tbody>`;
   const ft={}; FLOORS.forEach(f=>ft[f]=0); let all=0;
-  SYMS.forEach(s=>{ const row=FLOORS.map(f=>c[s.k][f]); const sm=row.reduce((a,b)=>a+b,0);
+  SYMS.forEach(s=>{
+    const row=FLOORS.map(f=>c[s.k][f]||0);
+    const sm=row.reduce((a,b)=>a+b,0);
     FLOORS.forEach((f,i)=>ft[f]+=row[i]); all+=sm;
-    h+=`<tr style="${sm?"":"color:#9ca3af"}"><td>${s.n}</td>${row.map(v=>`<td>${v}</td>`).join("")}<td><b>${sm}</b></td></tr>`; });
-  h+=`</tbody><tfoot><tr><td>Celkem bodů</td>${FLOORS.map(f=>`<td>${ft[f]}</td>`).join("")}<td>${all}</td></tr></tfoot></table>`;
+    h+=`<tr style="${sm?"":"color:#9ca3af"}"><td>${esc(s.n)}</td>${row.map((v,i)=>`<td class="${FLOORS[i]===st.cur?"cur":""}">${v}</td>`).join("")}<td><b>${sm}</b></td></tr>`;
+  });
+  h+=`</tbody><tfoot><tr><td>Celkem bodů</td>${FLOORS.map(f=>`<td class="${f===st.cur?"cur":""}">${ft[f]}</td>`).join("")}<td>${all}</td></tr></tfoot></table>`;
   $("sumTable").innerHTML=h;
-  let nl=""; FLOORS.forEach(f=>{ const n=st.floors[f].items.filter(i=>i.note); if(n.length){ nl+=`<h3>Poznámky ${f}</h3><ul style="margin:0;padding-left:18px;font-size:14px">`+n.map(i=>`<li>${esc(SYM[i.t].n)}: ${esc(i.note)}</li>`).join("")+`</ul>`; } });
+}
+function horizLine(ch){
+  if(ch.horizontal.status==="ok") return `K rozvaděči (orient.)</td><td>${fmtNum(ch.horizontal.straight,2)} × ${fmtNum(ch.horizontal.factor,2)}</td><td>${fmtM(ch.horizontal.meters)}`;
+  if(ch.horizontal.status==="noscale") return `Vodorovný odhad</td><td colspan="2">nejdřív nastav měřítko`;
+  if(ch.horizontal.status==="nord") return `Vodorovný odhad</td><td colspan="2">zakresli rozvaděč`;
+  return `Vodorovný odhad</td><td colspan="2">není kam vést`;
+}
+function chaseFiguresHTML(){
+  let h="";
+  FLOORS.forEach(f=>{
+    const ch=floorChase(f);
+    const cur=f===st.cur;
+    h+=`<div class="chase-card${cur?" cur":""}"><div class="chase-h">${esc(FLOOR_NAMES[f]||f)}${cur?" · otevřené":""}</div>`;
+    if(!ch.vertical.groups.length && !ch.routes.count) h+=`<div class="small">Na tomhle podlaží zatím nic není.</div>`;
+    else {
+      h+=`<table><tbody>`;
+      ch.vertical.groups.forEach(g=>{
+        h+=`<tr><td>${esc(g.n)}</td><td>${g.count} × ${fmtNum(g.height,2)}</td><td>${fmtM(g.meters)}</td></tr>`;
+      });
+      h+=`<tr><td>Svislé drážky</td><td></td><td><b>${fmtM(ch.vertical.meters)}</b></td></tr>`;
+      h+=`<tr><td>${horizLine(ch)}</td></tr>`;
+      if(ch.routes.count) h+=`<tr><td>Zakreslené trasy</td><td>${ch.routes.count}</td><td>${ch.routes.meters==null?"bez měřítka":fmtM(ch.routes.meters)}</td></tr>`;
+      h+=`<tr><td>Do nabídky</td><td colspan="2"><b>${fmtM(ch.offer)}</b><div class="small">${esc(ch.offerNote)}</div></td></tr>`;
+      h+=`</tbody></table>`;
+    }
+    if(ch.routes.count && ch.horizontal.status==="ok") h+=`<div class="chase-warn">Nakreslené trasy a odhad k rozvaděči se mohou krýt. Do nabídky proto beru jen jedno z toho.</div>`;
+    h+=`</div>`;
+  });
+  const sc=floorScale(st.cur);
+  h+=`<div class="row"><button type="button" id="goScale">${sc?"Upravit měřítko":"Nastavit měřítko"}</button>`;
+  if(sc) h+=`<button type="button" id="goScaleClear">Zrušit měřítko</button>`;
+  h+=`<button type="button" id="goRoute">Kreslit trasy</button></div>`;
+  h+= sc
+    ? `<p class="small">Měřítko ${esc(st.cur)} je nastavené${sc.meters?" podle "+fmtM(sc.meters):""}.</p>`
+    : `<p class="small">Měřítko ${esc(st.cur)} není nastavené. Ťukni dva body známé délky a zadej metry.</p>`;
+  return h;
+}
+function routeListHTML(){
+  const f=st.cur, routes=floorRoutes(f);
+  if(!routes.length) return `<p class="small">Na ${esc(f)} zatím není nakreslená trasa. Nástroj Drážka je na konci dolní lišty, guma trasu smaže.</p>`;
+  let h=`<h3>Trasy na ${esc(f)}</h3>`;
+  routes.forEach((r,i)=>{
+    const len=routeMeters(f, r.pts);
+    h+=`<div class="row" style="align-items:center"><div style="flex:1 1 160px">Trasa ${i+1}: ${len.meters==null?"bez měřítka":fmtM(len.meters)}</div><button type="button" data-del-route="${esc(String(r.id))}">Smazat</button></div>`;
+  });
+  if(routes.length>1) h+=`<div class="row"><button type="button" id="goRoutesClear">Smazat všechny trasy na ${esc(f)}</button></div>`;
+  return h;
+}
+function renderNotes(){
+  let nl="";
+  FLOORS.forEach(f=>{
+    const n=st.floors[f].items.filter(i=>i.note && SYM[i.t]);
+    if(n.length) nl+=`<h3>Poznámky ${esc(f)}</h3><ul style="margin:0;padding-left:18px;font-size:14px">`+n.map(i=>`<li>${esc(SYM[i.t].n)}: ${esc(i.note)}</li>`).join("")+`</ul>`;
+  });
   $("noteList").innerHTML=nl;
+}
+function refreshSumIfOpen(){
+  if(!$("mSum").classList.contains("show")) return;
+  renderSumTable();
+  $("chaseFigures").innerHTML=chaseFiguresHTML();
+  $("routeList").innerHTML=routeListHTML();
+  renderNotes();
+  if(!$("chaseForm").contains(document.activeElement)) fillChaseForm();
+}
+function openSum(){
+  $("sumProj").textContent=`${st.project} · ${new Date().toLocaleDateString("cs-CZ")} · zvýrazněné podlaží je otevřené. Text ke kopírování obsahuje i odhad drážek.`;
+  renderSumTable();
+  $("chaseFigures").innerHTML=chaseFiguresHTML();
+  $("routeList").innerHTML=routeListHTML();
+  fillChaseForm();
+  renderNotes();
   $("expRow").innerHTML=FLOORS.map(f=>`<button data-f="${f}">🖼 Obrázek ${f}</button>`).join("");
   $("mSum").classList.add("show");
   prepareExports();
 }
+async function copySum(){
+  const t=sumText();
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(t);
+      toast("Souhrn zkopírován");
+      return;
+    }
+  }catch(e){}
+  const old=$("copyFallback");
+  if(old) old.remove();
+  const box=document.createElement("div");
+  box.id="copyFallback";
+  box.style.cssText="position:fixed;left:8px;right:8px;bottom:12px;z-index:30;background:#fff;border:1px solid #d1d5db;border-radius:14px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.18)";
+  const ta=document.createElement("textarea");
+  ta.value=t; ta.readOnly=true;
+  ta.style.cssText="width:100%;height:140px;font-size:16px;line-height:1.35;font-family:inherit;border:1px solid #d1d5db;border-radius:10px;padding:8px";
+  const row=document.createElement("div");
+  row.className="row";
+  const close=document.createElement("button");
+  close.type="button"; close.textContent="Zavřít";
+  close.onclick=()=>box.remove();
+  row.appendChild(close);
+  box.appendChild(ta); box.appendChild(row);
+  document.body.appendChild(box);
+  ta.focus(); ta.select();
+  let ok=false;
+  try{ ok=document.execCommand("copy"); }catch(err){}
+  toast(ok ? "Souhrn zkopírován" : "Schránka nejde. Text je vybraný, podrž ho a zkopíruj.");
+}
 $("bSum").onclick=openSum;
 $("sClose").onclick=()=>$("mSum").classList.remove("show");
 $("mSum").addEventListener("click",e=>{ if(e.target.id==="mSum") $("mSum").classList.remove("show"); });
-$("sCopy").onclick=async()=>{ try{ await navigator.clipboard.writeText(sumText()); toast("Souhrn zkopírován"); }catch(e){ prompt("Zkopíruj souhrn:",sumText()); } };
+$("sCopy").onclick=copySum;
+$("liveCopy").onclick=copySum;
+$("chaseWrap").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.id==="goScale") beginScale();
+  else if(b.id==="goScaleClear") clearScale();
+  else if(b.id==="goRoute") beginRoutes();
+  else if(b.dataset.delRoute!=null) deleteRoute(b.dataset.delRoute);
+  else if(b.id==="goRoutesClear"){
+    if(!floorRoutes(st.cur).length) return;
+    if(!confirm("Smazat všechny trasy na "+st.cur+"? Značky zůstanou.")) return;
+    snapshot(); st.floors[st.cur].routes=[]; save(); render(); updHint(); toast("Trasy smazány");
+  }
+});
 $("sShare").onclick=async()=>{ const t=sumText(); if(navigator.share){ try{ await navigator.share({title:st.project,text:t}); }catch(e){} } else { try{ await navigator.clipboard.writeText(t); toast("Souhrn zkopírován"); }catch(e){} } };
 let prepared={}, prepVer=-1, dataVer=0;
 async function prepareExports(){
@@ -484,6 +1091,36 @@ function showPreview(files){
 $("pClose").onclick=()=>$("mPrev").classList.remove("show");
 async function shareOrDownload(files,text){ shareFiles(files,text); }
 function loadImg(src){ return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src; }); }
+function strokePoly(ctx, pts, sw, color){
+  if(!pts || pts.length<2) return;
+  ctx.lineJoin="round"; ctx.lineCap="round";
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.strokeStyle="#fff"; ctx.lineWidth=sw*2.6; ctx.stroke();
+  ctx.strokeStyle=color; ctx.lineWidth=sw; ctx.stroke();
+}
+function wrapText(ctx, text, maxW){
+  const words=String(text).split(" ");
+  const lines=[]; let cur="";
+  for(const w of words){
+    const t=cur? cur+" "+w : w;
+    if(ctx.measureText(t).width>maxW && cur){ lines.push(cur); cur=w; }
+    else cur=t;
+  }
+  if(cur) lines.push(cur);
+  return lines.length? lines : [""];
+}
+function chaseExportLines(f){
+  const ch=floorChase(f);
+  const lines=[`Svislé drážky (orientačně): ${fmtM(ch.vertical.meters)}`];
+  if(ch.horizontal.status==="ok") lines.push(`K rozvaděči ×${fmtNum(ch.horizontal.factor,2)} (orientačně): ${fmtM(ch.horizontal.meters)}`);
+  else if(ch.horizontal.status==="noscale") lines.push("K rozvaděči: chybí měřítko");
+  else if(ch.horizontal.status==="nord") lines.push("K rozvaděči: není zakreslený rozvaděč");
+  if(ch.routes.count) lines.push(`Zakreslené trasy: ${ch.routes.meters==null ? ch.routes.count+" bez měřítka" : fmtM(ch.routes.meters)}`);
+  lines.push(`Do nabídky: ${fmtM(ch.offer)} (${ch.offerNote})`);
+  return lines;
+}
 async function exportFloor(f,quiet){
   const src=imgSrc(f); if(!src){ if(!quiet) toast(f+": chybí půdorys"); return null; }
   const im=await loadImg(src); const W=im.naturalWidth, H=im.naturalHeight;
@@ -491,18 +1128,36 @@ async function exportFloor(f,quiet){
   const c=counts(); const used=SYMS.filter(s=>c[s.k][f]>0);
   const pad=Math.round(W*0.02), lh=Math.round(Math.max(W,H)*0.028), head=Math.round(lh*1.8);
   const cv=document.createElement("canvas"); const ctx=cv.getContext("2d");
+  ctx.font=`${Math.round(lh*0.55)}px Arial, Helvetica, sans-serif`;
+  const chaseLines=chaseExportLines(f).flatMap(line=>wrapText(ctx, line, W-pad*2));
   ctx.font=`${lh*0.62}px Arial, Helvetica, sans-serif`;
-  const maxT=Math.max(...used.map(s=>ctx.measureText(`${s.n}: ${c[s.k][f]} ks`).width), ctx.measureText("Celkem bodů 1NP: 999").width);
-  const cols=Math.max(1,Math.min(4,Math.floor((W-pad*2)/(maxT+lh*2.6)))), rows=Math.ceil((used.length+1)/cols), legH=pad*2+rows*lh*1.5;
+  const maxT=Math.max(...used.map(s=>ctx.measureText(`${s.n}: ${c[s.k][f]} ks`).width), ctx.measureText("Celkem bodů 1NP: 999").width, 1);
+  const cols=Math.max(1,Math.min(4,Math.floor((W-pad*2)/(maxT+lh*2.6)))), rows=Math.ceil((used.length+1)/cols);
+  const chaseH=chaseLines.length*lh*0.85+lh*0.35;
+  const legH=pad*2+rows*lh*1.5+chaseH;
   cv.width=W; cv.height=head+H+legH; ctx.fillStyle="#fff"; ctx.fillRect(0,0,cv.width,cv.height);
-  ctx.fillStyle="#111827"; ctx.font=`700 ${lh}px Arial, Helvetica, sans-serif`; ctx.textBaseline="middle";
+  ctx.fillStyle="#111827"; ctx.font=`700 ${lh}px Arial, Helvetica, sans-serif`; ctx.textBaseline="middle"; ctx.textAlign="left";
   ctx.fillText(`${st.project} – ${FLOOR_NAMES[f]} – ${new Date().toLocaleDateString("cs-CZ")}`, pad, head/2);
   ctx.drawImage(im,0,head);
   ctx.save(); ctx.translate(0,head);
+  const sw=Math.max(W,H)*0.0042;
+  for(const rt of floorRoutes(f)){
+    strokePoly(ctx, rt.pts, sw, "#6d28d9");
+    const len=routeMeters(f, rt.pts);
+    if(len.meters==null) continue;
+    const mid=pointAtHalf(rt.pts), label=fmtM(len.meters), fs=Math.max(sw*2.8, u*0.46);
+    ctx.font=`600 ${fs}px Arial, Helvetica, sans-serif`;
+    const tw=ctx.measureText(label).width+fs*0.7;
+    ctx.fillStyle="rgba(255,255,255,.94)"; ctx.strokeStyle="#6d28d9"; ctx.lineWidth=Math.max(1, fs*0.08);
+    ctx.beginPath(); ctx.rect(mid.x-tw/2, mid.y-fs*0.72, tw, fs*1.44); ctx.fill(); ctx.stroke();
+    ctx.fillStyle="#4c1d95"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(label, mid.x, mid.y);
+  }
+  ctx.textAlign="left";
   for(const it of st.floors[f].items){ const sym=SYM[it.t]; if(!sym) continue; symCanvas(ctx,sym,it.x,it.y,u);
     if(st.labels&&it.note){ const fs=u*0.75; ctx.font=`${fs}px Arial, Helvetica, sans-serif`; const tw=ctx.measureText(it.note).width+fs*0.6;
       ctx.fillStyle="rgba(255,255,255,.9)"; ctx.strokeStyle=sym.c; ctx.lineWidth=u*0.06; ctx.beginPath(); ctx.rect(it.x+u*1.35,it.y-fs*0.7,tw,fs*1.4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle="#111827"; ctx.textBaseline="middle"; ctx.fillText(it.note,it.x+u*1.35+fs*0.3,it.y); } }
+      ctx.fillStyle="#111827"; ctx.textBaseline="middle"; ctx.textAlign="left"; ctx.fillText(it.note,it.x+u*1.35+fs*0.3,it.y); } }
   ctx.restore();
   const y0=head+H; ctx.fillStyle="#f3f4f6"; ctx.fillRect(0,y0,W,legH);
   const cw=(W-pad*2)/cols, lu=lh*0.42; let tot=0;
@@ -510,12 +1165,28 @@ async function exportFloor(f,quiet){
     ctx.fillStyle="#111827"; ctx.font=`${lh*0.62}px Arial, Helvetica, sans-serif`; ctx.textAlign="left"; ctx.textBaseline="middle";
     ctx.fillText(`${s.n}: ${c[s.k][f]} ks`, cx+lu*3.2, cy); tot+=c[s.k][f]; });
   const i=used.length, cx=pad+(i%cols)*cw, cy=y0+pad+Math.floor(i/cols)*lh*1.5+lh*0.7;
-  ctx.font=`700 ${lh*0.62}px Arial, Helvetica, sans-serif`; ctx.fillStyle="#111827"; ctx.fillText(`Celkem bodů ${f}: ${tot}`, cx+lu*0.4, cy);
+  ctx.font=`700 ${lh*0.62}px Arial, Helvetica, sans-serif`; ctx.fillStyle="#111827"; ctx.textAlign="left";
+  ctx.fillText(`Celkem bodů ${f}: ${tot}`, cx+lu*0.4, cy);
+  ctx.font=`${Math.round(lh*0.55)}px Arial, Helvetica, sans-serif`;
+  chaseLines.forEach((line,n)=>{
+    ctx.fillText(line, pad, y0+pad+rows*lh*1.5+lh*0.45+n*lh*0.85);
+  });
   return await new Promise(r=>cv.toBlob(r,"image/png"));
 }
 
 /* ---------- menu ---------- */
-$("bMenu").onclick=()=>{ $("mProj").value=st.project; $("mLabels").textContent="Popisky poznámek: "+(st.labels?"zap":"vyp"); $("mOrig").style.display=(st.floors[st.cur].custom&&EMBED[st.cur])?"":"none"; $("mMenu").classList.add("show"); };
+$("bMenu").onclick=()=>{
+  $("mProj").value=st.project;
+  $("mLabels").textContent="Popisky poznámek: "+(st.labels?"zap":"vyp");
+  $("mOrig").style.display=(st.floors[st.cur].custom&&EMBED[st.cur])?"":"none";
+  const sc=floorScale(st.cur);
+  $("mScaleTxt").textContent=sc
+    ? st.cur+": měřítko je nastavené"+(sc.meters?" podle "+fmtM(sc.meters):"")+"."
+    : st.cur+": měřítko není nastavené. Bez něj umím jen svislé drážky.";
+  $("mMenu").classList.add("show");
+};
+$("mCal").onclick=beginScale;
+$("mCalClear").onclick=()=>{ $("mMenu").classList.remove("show"); clearScale(); };
 function closeMenu(){ const v=$("mProj").value.trim(); if(v&&v!==st.project){ st.project=v; save(); updProj(); } $("mMenu").classList.remove("show"); }
 $("mClose").onclick=closeMenu;
 $("mMenu").addEventListener("click",e=>{ if(e.target.id==="mMenu") closeMenu(); });
@@ -526,7 +1197,7 @@ $("mLoad").onclick=()=>$("fileImg").click();
 $("bLoadEmpty").onclick=()=>$("fileImg").click();
 $("fileImg").onchange=e=>{ const f=e.target.files[0]; if(f) loadImageFile(f); e.target.value=""; $("mMenu").classList.remove("show"); };
 $("mRot").onclick=()=>{ if(confirm("Otočit půdorys "+st.cur+" o 90° (značky se otočí s ním)?")){ $("mMenu").classList.remove("show"); rotateFloor(); } };
-$("mOrig").onclick=()=>{ if(!confirm("Vrátit původní půdorys "+st.cur+"? Značky zůstanou na stejných souřadnicích.")) return; st.floors[st.cur].custom=false; try{localStorage.removeItem(LS+"img_"+st.cur);}catch(e){} save(); delete imgSize[st.cur]; $("mMenu").classList.remove("show"); showFloor(st.cur); };
+$("mOrig").onclick=()=>{ if(!confirm("Vrátit původní půdorys "+st.cur+"? Značky zůstanou, měřítko se zruší.")) return; st.floors[st.cur].custom=false; st.floors[st.cur].scale=null; draftPts=[]; calP1=null; calP2=null; try{localStorage.removeItem(LS+"img_"+st.cur);}catch(e){} save(); delete imgSize[st.cur]; $("mMenu").classList.remove("show"); showFloor(st.cur); };
 $("mClear").onclick=()=>{ if(!items().length) return; if(confirm("Opravdu smazat všechny značky na "+st.cur+"? (jde vrátit tlačítkem Zpět)")){ snapshot(); st.floors[st.cur].items=[]; save(); render(); $("mMenu").classList.remove("show"); } };
 $("mBackup").onclick=async()=>{
   const data={app:"gch-zakreslovac",v:1,state:st,images:{}}; FLOORS.forEach(f=>{ if(st.floors[f].custom) data.images[f]=imgSrc(f); });
@@ -537,26 +1208,197 @@ $("mRestore").onclick=()=>$("fileJson").click();
 $("fileJson").onchange=e=>{ const file=e.target.files[0]; e.target.value=""; if(!file) return;
   file.text().then(t=>{ const d=JSON.parse(t); if(!d||d.app!=="gch-zakreslovac") throw 0;
     snapshot(); FLOORS.forEach(f=>{ if(d.images&&d.images[f]) localStorage.setItem(LS+"img_"+f,d.images[f]); });
-    st=Object.assign(load(),d.state); FLOORS.forEach(f=>{ if(!st.floors[f]) st.floors[f]={items:[],custom:false}; delete imgSize[f]; });
+    st=normalize(Object.assign(load(), d.state));
+    FLOORS.forEach(f=>{ delete imgSize[f]; });
+    draftPts=[]; calP1=null; calP2=null;
     saveNow(); updProj(); $("mMenu").classList.remove("show"); showFloor(st.cur); toast("Záloha načtena"); })
   .catch(()=>toast("Soubor zálohy se nepodařilo načíst")); };
 
 /* ---------- UI ---------- */
 function updProj(){ document.title=st.project+" – zakreslovač"; }
 function updHint(){
-  const n=items().length;
-  let t= tool==="pan" ? "Vyber značku dole, pak ťukni do plánu. Dvěma prsty zoom." :
-         tool==="del" ? "Guma: ťukni na značku, kterou chceš smazat." :
-         "Vkládáš: "+SYM[tool].n+" – ťukni do plánu.";
-  $("hintTxt").textContent=t+"  ("+st.cur+": "+n+" ks)";
+  const n=items().length, rt=floorRoutes(st.cur).length;
+  let t;
+  if(tool==="pan") t="Vyber značku dole, pak ťukni do plánu. Dvěma prsty zoom.";
+  else if(tool==="del") t="Guma: ťukni na značku nebo na čáru trasy.";
+  else if(tool==="drazka") t=draftPts.length ? "Drážka: "+draftPts.length+" bodů. Ulož, nebo uber poslední bod." : "Drážka: ťukej body trasy. Dva prsty posunou plán.";
+  else if(tool==="meritko") t=calP1 ? "Měřítko: ťukni druhý bod známé délky." : "Měřítko: ťukni první bod, třeba zárubeň dveří.";
+  else t="Vkládáš: "+SYM[tool].n+" – ťukni do plánu.";
+  $("hintTxt").textContent=t+`  (${st.cur}: ${n} zn.${rt?" · "+rt+" tras":""})`;
+}
+function updRouteBar(){
+  const bar=$("routeBar");
+  if(!$("rbTxt")) return;
+  if(tool==="drazka" && imgSize[st.cur]){
+    bar.classList.add("show");
+    const len=draftPts.length>=2 ? routeMeters(st.cur, draftPts) : null;
+    $("rbTxt").textContent=draftPts.length<2 ? "Ťukej body trasy drážky" : (len&&len.meters!=null ? "Nákres "+fmtM(len.meters) : "Nákres "+draftPts.length+" bodů, bez měřítka");
+    $("rbUndo").disabled=!draftPts.length;
+    $("rbOk").disabled=draftPts.length<2;
+    $("rbUndo").style.display="";
+    $("rbOk").style.display="";
+    return;
+  }
+  if(tool==="meritko" && calP1 && !$("mScale").classList.contains("show")){
+    bar.classList.add("show");
+    $("rbTxt").textContent="Ťukni druhý bod známé vzdálenosti";
+    $("rbUndo").style.display="none";
+    $("rbOk").style.display="none";
+    return;
+  }
+  bar.classList.remove("show");
+}
+function selectTool(k){
+  if(!k) return;
+  tool=k;
+  document.querySelectorAll("#palette button").forEach(x=>x.classList.toggle("on", x.dataset.k===k));
+  updHint(); updRouteBar(); render();
+}
+function updLive(){
+  const box=$("liveChips"); if(!box) return;
+  const f=st.cur, c=counts(), ch=floorChase(f);
+  let floorN=0, allN=0;
+  SYMS.forEach(s=>{ floorN+=c[s.k][f]||0; FLOORS.forEach(ff=>{ allN+=c[s.k][ff]||0; }); });
+  const anyRoutes=FLOORS.some(ff=>floorRoutes(ff).length);
+  if(!allN && !anyRoutes){
+    box.innerHTML=`<button type="button" data-act="sum">Zatím 0 prvků</button>`;
+    refreshSumIfOpen();
+    return;
+  }
+  let html=`<button type="button" data-act="sum">${esc(f)}: ${floorN} ks</button>`;
+  if(allN!==floorN) html+=`<button type="button" data-act="sum">Projekt: ${allN} ks</button>`;
+  SYMS.forEach(s=>{
+    const n=c[s.k][f]||0;
+    if(n) html+=`<button type="button" data-act="sum" style="border-color:${s.c}">${esc(s.s)} ${n}</button>`;
+  });
+  if(floorN) html+=`<button type="button" data-act="sum">Svislé ${fmtM(ch.vertical.meters)}</button>`;
+  if(ch.horizontal.status==="ok") html+=`<button type="button" data-act="sum" title="Orientační odhad, vzdušná čára krát rezerva">K rozvaděči ${fmtM(ch.horizontal.meters)}</button>`;
+  if(ch.routes.count) html+=`<button type="button" data-act="sum">Trasy ${ch.routes.meters==null ? ch.routes.count : fmtM(ch.routes.meters)}</button>`;
+  if(floorN || ch.routes.meters) html+=`<button type="button" class="go" data-act="sum" title="Orientační součet do nabídky">Odhad ${fmtM(ch.offer)}</button>`;
+  if(!ch.scale && (floorN||ch.routes.count)) html+=`<button type="button" data-act="scale">Nastav měřítko</button>`;
+  box.innerHTML=html;
+  refreshSumIfOpen();
+}
+function fillChaseForm(){
+  HEIGHT_GROUPS.forEach(g=>{
+    const el=document.querySelector(`#chaseForm input[data-h="${g.id}"]`);
+    if(el && document.activeElement!==el) el.value=fmtNum(groupHeight(g.id),2);
+  });
+  const room=$("roomH"), fac=$("hFactor");
+  if(room && document.activeElement!==room) room.value=fmtNum(st.chase.roomH,2);
+  if(fac && document.activeElement!==fac) fac.value=fmtNum(st.chase.horizFactor,2);
+}
+function setGroupHeight(id, val){
+  st.chase.heights[id]=clampNum(round2(val),0,8);
+  const el=document.querySelector(`#chaseForm input[data-h="${id}"]`);
+  if(el) el.value=fmtNum(st.chase.heights[id],2);
+  save();
+}
+function buildChaseForm(){
+  let h="";
+  HEIGHT_GROUPS.forEach(g=>{
+    h+=`<label class="lb">${esc(g.n)}</label><div class="small">${esc(g.hint)}</div>`;
+    h+=`<div class="step"><button type="button" data-step="${g.id}" data-d="-0.05">−</button>`;
+    h+=`<input type="text" inputmode="decimal" autocomplete="off" data-h="${g.id}" aria-label="${esc(g.n)}">`;
+    h+=`<button type="button" data-step="${g.id}" data-d="0.05">+</button></div>`;
+    h+=`<div class="chips">`+g.presets.map(p=>`<button type="button" data-group="${g.id}" data-preset="${p}">${fmtNum(p,2)} m</button>`).join("")+`</div>`;
+  });
+  h+=`<label class="lb">Výška místnosti</label><div class="small">Sama se do drážek nepřičítá. Můžeš ji dosadit ke stropním světlům.</div>`;
+  h+=`<div class="step"><button type="button" data-step="room" data-d="-0.05">−</button><input type="text" inputmode="decimal" autocomplete="off" id="roomH" aria-label="Výška místnosti"><button type="button" data-step="room" data-d="0.05">+</button></div>`;
+  h+=`<div class="row"><button type="button" id="roomToLight">Dosadit výšku místnosti ke stropním světlům</button></div>`;
+  h+=`<label class="lb">Rezerva vedení k rozvaděči</label><div class="small">1,00 je vzdušná čára. 1,30 přidá 30 % na tahání po stěnách. Netýká se tras, které naklikáš.</div>`;
+  h+=`<div class="step"><button type="button" data-step="factor" data-d="-0.05">−</button><input type="text" inputmode="decimal" autocomplete="off" id="hFactor" aria-label="Rezerva vedení"><button type="button" data-step="factor" data-d="0.05">+</button></div>`;
+  h+=`<div class="chips" id="factorChips"><button type="button" data-factor="1">1,00 čára</button><button type="button" data-factor="1.2">1,20</button><button type="button" data-factor="1.3">1,30 obvyklé</button><button type="button" data-factor="1.5">1,50</button></div>`;
+  $("chaseForm").innerHTML=h;
+  fillChaseForm();
 }
 let toastT=null; function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),1800); }
 $("floors").innerHTML=FLOORS.map(f=>`<button data-f="${f}">${f}</button>`).join("");
 $("floors").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b&&b.dataset.f!==st.cur) showFloor(b.dataset.f); });
 $("palette").innerHTML=TOOLS.map(t=>`<button data-k="${t.k}" title="${t.n}">${iconSVG(t.k)}<span>${t.s}</span></button>`).join("");
-$("palette").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; tool=b.dataset.k;
-  document.querySelectorAll("#palette button").forEach(x=>x.classList.toggle("on",x===b)); updHint(); });
+$("palette").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; selectTool(b.dataset.k); });
 document.querySelector('#palette button[data-k="pan"]').classList.add("on");
+$("liveChips").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.act==="scale") beginScale();
+  else openSum();
+});
+$("rbUndo").onclick=()=>{ if(!draftPts.length) return; draftPts.pop(); render(); updHint(); updRouteBar(); };
+$("rbCancel").onclick=()=>{
+  if(tool==="meritko"){ cancelScale(); return; }
+  draftPts=[]; render(); updHint(); updRouteBar();
+  if(tool==="drazka") toast("Trasa zrušena");
+};
+$("rbOk").onclick=saveDraft;
+$("scaleChips").innerHTML=SCALE_PRESETS.map(v=>`<button type="button" data-m="${String(v).replace(".",",")}">${fmtNum(v,2)} m</button>`).join("");
+$("scaleChips").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  $("scaleM").value=b.dataset.m;
+  commitScale();
+});
+$("scaleOk").onclick=commitScale;
+$("scaleCancel").onclick=cancelScale;
+$("scaleM").addEventListener("keydown",e=>{ if(e.key==="Enter") commitScale(); });
+buildChaseForm();
+$("chaseForm").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.id==="roomToLight"){
+    const n=parseDec($("roomH").value);
+    const h=(isFinite(n)&&n>0)? clampNum(round2(n),1,6) : st.chase.roomH;
+    st.chase.roomH=h; $("roomH").value=fmtNum(h,2);
+    setGroupHeight("sst", h);
+    toast("Stropní světla teď počítám svisle "+fmtM(h));
+    return;
+  }
+  if(b.dataset.preset!=null && b.dataset.group){
+    setGroupHeight(b.dataset.group, Number(b.dataset.preset));
+    return;
+  }
+  if(b.dataset.factor!=null){
+    st.chase.horizFactor=clampNum(round2(Number(b.dataset.factor)),1,3);
+    $("hFactor").value=fmtNum(st.chase.horizFactor,2);
+    save();
+    return;
+  }
+  if(!b.dataset.step) return;
+  const d=Number(b.dataset.d), k=b.dataset.step;
+  if(k==="room"){
+    const cur=parseDec($("roomH").value);
+    st.chase.roomH=clampNum(round2((isFinite(cur)?cur:st.chase.roomH)+d),1,6);
+    $("roomH").value=fmtNum(st.chase.roomH,2);
+    save();
+    return;
+  }
+  if(k==="factor"){
+    const cur=parseDec($("hFactor").value);
+    st.chase.horizFactor=clampNum(round2((isFinite(cur)?cur:st.chase.horizFactor)+d),1,3);
+    $("hFactor").value=fmtNum(st.chase.horizFactor,2);
+    save();
+    return;
+  }
+  const input=document.querySelector(`#chaseForm input[data-h="${k}"]`);
+  const cur=parseDec(input && input.value);
+  setGroupHeight(k, (isFinite(cur)?cur:groupHeight(k))+d);
+});
+$("chaseForm").addEventListener("change",e=>{
+  const el=e.target;
+  if(el.dataset && el.dataset.h){
+    const n=parseDec(el.value);
+    if(!isFinite(n)||n<0||n>8){ el.value=fmtNum(groupHeight(el.dataset.h),2); toast("Výšku zadej v metrech, třeba 0,30"); return; }
+    setGroupHeight(el.dataset.h, n);
+    return;
+  }
+  if(el.id==="roomH"){
+    const n=parseDec(el.value);
+    if(!isFinite(n)||n<=0){ el.value=fmtNum(st.chase.roomH,2); toast("Výšku místnosti zadej v metrech"); return; }
+    st.chase.roomH=clampNum(round2(n),1,6); el.value=fmtNum(st.chase.roomH,2); save();
+  }
+  if(el.id==="hFactor"){
+    const n=parseDec(el.value);
+    if(!isFinite(n)||n<=0){ el.value=fmtNum(st.chase.horizFactor,2); toast("Rezervu zadej jako číslo, třeba 1,30"); return; }
+    st.chase.horizFactor=clampNum(round2(n),1,3); el.value=fmtNum(st.chase.horizFactor,2); save();
+  }
+});
 $("bUndo").onclick=undo;
 $("zIn").onclick=()=>{ const r=view.getBoundingClientRect(); zoomAt(r.width/2,r.height/2,1.4); };
 $("zOut").onclick=()=>{ const r=view.getBoundingClientRect(); zoomAt(r.width/2,r.height/2,1/1.4); };
@@ -564,8 +1406,57 @@ $("zFit").onclick=fit;
 window.addEventListener("resize",()=>{ if(imgSize[st.cur]) fit(); });
 document.addEventListener("visibilitychange",()=>{ if(document.hidden) saveNow(); });
 window.addEventListener("pagehide",saveNow);
-updProj(); updUndo(); showFloor(st.cur);
-window.__gch={st:()=>st, counts, sumText, exportFloor, SYMS};
+updProj(); updUndo();
+/* Rozvaděč je samostatná stránka ve rámu (stejná doména). Díky tomu se nemíchají
+   styly ani skripty a jeho localStorage klíče zůstávají beze změny. Rám se po
+   prvním otevření neničí, takže přepnutí nezahodí rozdělanou práci. */
+const MODE_KEY="gchz_v1_mode";
+const boardFrame=$("boardFrame");
+function applyMode(mode){
+  const board=mode==="board";
+  document.body.classList.toggle("mode-board", board);
+  $("toast").classList.remove("show");
+  $("modePlan").classList.toggle("on", !board);
+  $("modeBoard").classList.toggle("on", board);
+  $("modePlan").setAttribute("aria-selected", board?"false":"true");
+  $("modeBoard").setAttribute("aria-selected", board?"true":"false");
+  if(board && boardFrame.dataset.loaded!=="1"){
+    boardFrame.dataset.loaded="1";
+    boardFrame.src="rozvadec-editor.html";
+  }
+  try{ localStorage.setItem(MODE_KEY, board?"board":"plan"); }catch(e){}
+  const hash=board?"#rozvadec":"#pudorys";
+  if(location.hash!==hash) history.replaceState(null,"",hash);
+  if(board) document.title="Rozvaděč – GCH";
+  else updProj();
+  if(!board) requestAnimationFrame(()=>{ if(imgSize[st.cur]) fit(); });
+}
+boardFrame.addEventListener("load",()=>{
+  let doc=null;
+  try{ doc=boardFrame.contentDocument; }catch(e){ return; }
+  if(!doc || !doc.getElementById("app") || doc.getElementById("gch-embed-fit")) return;
+  const s=doc.createElement("style");
+  s.id="gch-embed-fit";
+  s.textContent="html,body{height:100%}#app{min-height:100%!important}";
+  doc.head.appendChild(s);
+});
+$("modePlan").onclick=()=>applyMode("plan");
+$("modeBoard").onclick=()=>applyMode("board");
+window.addEventListener("hashchange",()=>{
+  const want=location.hash==="#rozvadec"?"board":"plan";
+  const now=document.body.classList.contains("mode-board")?"board":"plan";
+  if(want!==now) applyMode(want);
+});
+let startMode="plan";
+try{
+  if(location.hash==="#rozvadec") startMode="board";
+  else if(location.hash==="#pudorys") startMode="plan";
+  else if(localStorage.getItem(MODE_KEY)==="board") startMode="board";
+}catch(e){}
+if(startMode==="board") document.body.classList.add("mode-board");
+showFloor(st.cur);
+applyMode(startMode);
+window.__gch={st:()=>st, counts, sumText, exportFloor, SYMS, floorChase, normalize, fmtM, parseDec, HEIGHT_GROUPS, allocId, applyMode};
 </script>
 </body>
 </html>
