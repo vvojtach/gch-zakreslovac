@@ -86,6 +86,17 @@ details#chaseOpts summary{font-weight:700;min-height:44px;display:flex;align-ite
 #prevImgs img{width:100%;border:1px solid #d1d5db;border-radius:8px;margin:6px 0;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;pointer-events:auto}
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
+#planName{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#saveState{font-size:12px;font-weight:800;display:flex;align-items:center;min-height:44px;padding:0 4px;color:#047857}
+#saveState.busy{color:#92400e}
+#saveState.bad{color:#b91c1c}
+body.mode-board #planName,body.mode-board #saveState{display:none!important}
+.lib-card{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;background:#fff}
+.lib-card.on{border-color:var(--acc);background:#f8fbff}
+.lib-card h3{margin:0;font-size:16px}
+.lib-card .meta{font-size:13px;color:var(--muted);margin:2px 0 8px}
+.lib-actions{display:flex;flex-wrap:wrap;gap:6px}
+.lib-actions button{flex:1 1 46%}
 #printMode{width:100%;margin:8px 0}
 #printMode button{flex:1}
 #printSheets{display:none}
@@ -124,6 +135,9 @@ body.mode-board #toast{display:none!important}
       <button type="button" id="modeBoard" role="tab" aria-selected="false">Rozvaděč</button>
     </div>
     <div class="seg" id="floors"></div>
+    <button type="button" id="planName">Nová zakázka</button>
+    <button type="button" id="bLib">Uložené</button>
+    <span id="saveState">Ukládám…</span>
     <button id="bUndo" title="Zpět">↶ Zpět</button>
     <button id="bSum">Souhrn</button>
     <button id="bMenu">☰</button>
@@ -207,7 +221,7 @@ body.mode-board #toast{display:none!important}
   <h3>Záloha</h3>
   <div class="row"><button id="mBackup">💾 Uložit zálohu (soubor)</button><button id="mRestore">📂 Načíst zálohu</button></div>
   <div class="row"><button class="danger" id="mClear">Smazat všechny značky na tomto podlaží</button></div>
-  <p class="small">Vše se průběžně ukládá do tohoto telefonu (v tomto prohlížeči). Nemaž data Safari, dokud nepošleš export.</p>
+  <p class="small">Tento půdorys se ukládá sám. Další zakázky jsou pod tlačítkem Uložené. Záloha v menu je jen tento půdorys, celou knihovnu (půdorysy i rozvaděče) stáhneš v Uložených.</p>
   <div class="row"><button class="primary" id="mClose">Zavřít</button></div>
 </div></div>
 
@@ -227,9 +241,30 @@ body.mode-board #toast{display:none!important}
   <input type="text" inputmode="decimal" id="scaleM" placeholder="např. 0,90" autocomplete="off" enterkeyhint="done">
   <div class="row"><button type="button" id="scaleCancel">Zrušit</button><button type="button" class="primary" id="scaleOk">Uložit měřítko</button></div>
 </div></div>
+<div class="modal" id="mLib"><div class="sheet">
+  <h2>Uložené</h2>
+  <p class="small">Půdorysy a rozvaděče v tomto telefonu. Práce se ukládá sama, u názvu vidíš čas.</p>
+  <div id="libAsk" style="display:none">
+    <label class="lb" id="libAskLabel">Název</label>
+    <input type="text" id="libAskInput" enterkeyhint="done" autocomplete="off">
+    <div class="row"><button type="button" id="libAskCancel">Zrušit</button><button type="button" class="primary" id="libAskOk">Uložit</button></div>
+  </div>
+  <div class="row"><button type="button" class="primary" id="libNewPlan">+ Nový půdorys</button><button type="button" id="libDupPlan">Duplikovat otevřený</button></div>
+  <h3>Půdorysy</h3>
+  <div id="libPlans"></div>
+  <h3>Rozvaděče</h3>
+  <div id="libBoards"></div>
+  <h3>Záloha všeho</h3>
+  <div class="row"><button type="button" id="libExport">Uložit zálohu JSON</button><button type="button" id="libImport">Načíst zálohu JSON</button></div>
+  <p class="small">Soubor obsahuje všechny půdorysy i s fotkami a všechny rozvaděče.</p>
+  <p class="small" id="libMsg"></p>
+  <div class="row"><button type="button" class="primary" id="libClose">Zavřít</button></div>
+</div></div>
+<input type="file" id="fileLib" accept="application/json,.json" hidden>
 <div class="toast" id="toast"></div>
 <div id="printSheets"></div>
 
+<script src="library.js"></script>
 <script>
 "use strict";
 /* Půdorysy vložené při sestavení (data URL nebo null) */
@@ -274,7 +309,12 @@ const SCALE_PRESETS = [0.60,0.70,0.80,0.90,1.00,1.20,2.00,2.50,3.00];
 
 /* ---------- stav ---------- */
 const LS = "gchz_v1_";
-let st = load();
+const ACTIVE_KEY = LS+"active";
+let planImages = {"1NP":null,"2NP":null};
+let activePlanId = null;
+let activeCreatedAt = null;
+let plansReady = false;
+let st = normalize({project:DEFAULT_PROJECT, cur:"1NP", size:1.8, labels:true, nextId:1, floors:{}});
 let undoStack = [];
 let tool = "pan";
 let selId = null;
@@ -334,19 +374,106 @@ function normalize(s){
   s.printBw = s.printBw === true;
   return s;
 }
-function load(){
-  let s=null; try{ s=JSON.parse(localStorage.getItem(LS+"state")||"null"); }catch(e){}
-  if(!s||!s.floors) s={project:DEFAULT_PROJECT, cur:"1NP", size:1.8, labels:true, nextId:1, floors:{}};
-  return normalize(s);
+function newId(){
+  if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "p"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 }
-let saveT=null;
-function save(){ dataVer++; updLive(); clearTimeout(saveT); saveT=setTimeout(saveNow,150); }
-function saveNow(){
-  try{ localStorage.setItem(LS+"state", JSON.stringify(st)); }
-  catch(e){ toast("⚠️ Nepodařilo se uložit do telefonu – udělej export/zálohu!"); }
+function czCount(n,one,few,many){
+  const a=Math.abs(Number(n)||0);
+  if(a===1) return a+" "+one;
+  if(a>=2 && a<=4) return a+" "+few;
+  return a+" "+many;
+}
+function planSummary(state, images){
+  let items=0, routes=0, photos=0, floors=0;
+  FLOORS.forEach(f=>{
+    const fl=state.floors[f]||{items:[],routes:[]};
+    const n=(fl.items||[]).length, rt=(fl.routes||[]).length, photo=!!(images&&images[f]);
+    items+=n; routes+=rt; if(photo) photos++;
+    if(n||rt||photo||fl.custom) floors++;
+  });
+  const bits=[czCount(floors,"podlaží","podlaží","podlaží"), czCount(items,"prvek","prvky","prvků")];
+  if(routes) bits.push(czCount(routes,"trasa","trasy","tras"));
+  if(photos) bits.push(czCount(photos,"fotka","fotky","fotek"));
+  return bits.join(" · ");
+}
+function emptyPlanState(){
+  return normalize({project:DEFAULT_PROJECT, cur:"1NP", size:1.8, labels:true, nextId:1, floors:{}});
+}
+function currentRecord(){
+  const now=new Date().toISOString();
+  const images={"1NP":planImages["1NP"]||null,"2NP":planImages["2NP"]||null};
+  return {
+    id:activePlanId,
+    name:st.project||"Nová zakázka",
+    createdAt:activeCreatedAt||now,
+    updatedAt:now,
+    summary:planSummary(st, images),
+    state:JSON.parse(JSON.stringify(st)),
+    images
+  };
+}
+function applyRecord(rec){
+  activePlanId=rec.id;
+  activeCreatedAt=rec.createdAt||rec.updatedAt||new Date().toISOString();
+  st=normalize(JSON.parse(JSON.stringify(rec.state||{})));
+  st.project=rec.name||st.project||DEFAULT_PROJECT;
+  planImages={"1NP":null,"2NP":null};
+  FLOORS.forEach(f=>{ if(rec.images && rec.images[f]) planImages[f]=rec.images[f]; });
+}
+function migratedPlan(){
+  let s=null;
+  try{ s=JSON.parse(localStorage.getItem(LS+"state")||"null"); }catch(e){}
+  if(!s||!s.floors) s={project:DEFAULT_PROJECT, cur:"1NP", size:1.8, labels:true, nextId:1, floors:{}};
+  s=normalize(s);
+  const images={};
+  FLOORS.forEach(f=>{
+    try{
+      const d=localStorage.getItem(LS+"img_"+f);
+      if(d){ images[f]=d; s.floors[f].custom=true; }
+    }catch(e){}
+  });
+  const now=new Date().toISOString();
+  return {id:newId(), name:s.project||"Nová zakázka", createdAt:now, updatedAt:now, summary:planSummary(s, images), state:s, images, migratedFrom:"gchz_v1_"};
+}
+let saveT=null, saveGen=0;
+function setSaveUi(kind, when){
+  const el=$("saveState"); if(!el) return;
+  el.classList.remove("busy","bad");
+  if(kind==="busy"){ el.classList.add("busy"); el.textContent="Ukládám…"; return; }
+  if(kind==="bad"){ el.classList.add("bad"); el.textContent="Neuloženo"; return; }
+  const d=when?new Date(when):new Date();
+  const t=isNaN(d.getTime())?"":d.toLocaleTimeString("cs-CZ",{hour:"2-digit",minute:"2-digit"});
+  el.textContent=t?("Uloženo "+t):"Uloženo";
+}
+function save(){
+  if(!plansReady) return;
+  dataVer++; updLive(); setSaveUi("busy");
+  clearTimeout(saveT); saveT=setTimeout(()=>{ saveNow(); }, 180);
+}
+async function saveNow(){
+  clearTimeout(saveT); saveT=null;
+  if(!plansReady) return;
+  if(!activePlanId){ activePlanId=newId(); activeCreatedAt=new Date().toISOString(); }
+  const gen=++saveGen;
+  const rec=currentRecord();
+  activeCreatedAt=rec.createdAt;
+  let idbOk=false;
+  try{ if(window.GCHZLib){ await GCHZLib.putPlan(rec); idbOk=true; } }catch(e){ idbOk=false; }
+  let lsOk=false;
+  try{ localStorage.setItem(ACTIVE_KEY, rec.id); }catch(e){}
+  try{ localStorage.setItem(LS+"state", JSON.stringify(st)); lsOk=true; }catch(e){}
+  if(idbOk){
+    FLOORS.forEach(f=>{
+      try{ if(planImages[f]) localStorage.setItem(LS+"img_"+f, planImages[f]); }catch(e){}
+    });
+  }
+  if(gen!==saveGen) return;
+  if(idbOk||lsOk) setSaveUi("ok", rec.updatedAt);
+  else { setSaveUi("bad"); toast("⚠️ Nepodařilo se uložit – udělej zálohu JSON"); }
 }
 function imgSrc(f){
-  if(st.floors[f].custom){ try{ const d=localStorage.getItem(LS+"img_"+f); if(d) return d; }catch(e){} }
+  if(st.floors[f].custom && planImages[f]) return planImages[f];
   return EMBED[f]||null;
 }
 function snapshot(){ undoStack.push(JSON.stringify(st.floors)); if(undoStack.length>200) undoStack.shift(); updUndo(); }
@@ -612,7 +739,7 @@ function loadImageFile(file){
     while(d.length>1500000 && q>0.4){ q-=0.1; d=cv.toDataURL("image/jpeg",q); }
     URL.revokeObjectURL(url);
     const f=st.cur, had=items().length, hadScale=!!st.floors[f].scale;
-    try{ localStorage.setItem(LS+"img_"+f,d); }catch(e){ toast("⚠️ Fotka je moc velká pro uložení v telefonu"); return; }
+    planImages[f]=d;
     st.floors[f].custom=true;
     st.floors[f].scale=null;
     draftPts=[]; calP1=null; calP2=null;
@@ -642,7 +769,7 @@ function rotateFloor(){
     const cv=document.createElement("canvas"); cv.width=im.height; cv.height=im.width;
     const ctx=cv.getContext("2d"); ctx.translate(cv.width,0); ctx.rotate(Math.PI/2); ctx.drawImage(im,0,0);
     const d=cv.toDataURL("image/jpeg",0.88);
-    try{ localStorage.setItem(LS+"img_"+f,d); }catch(e){ toast("⚠️ Nelze uložit otočený půdorys"); return; }
+    planImages[f]=d;
     snapshot();
     const H=im.height;
     st.floors[f].items.forEach(it=>{ const p=rotXY(it.x,it.y,H); it.x=p.x; it.y=p.y; });
@@ -1348,7 +1475,7 @@ $("mLoad").onclick=()=>$("fileImg").click();
 $("bLoadEmpty").onclick=()=>$("fileImg").click();
 $("fileImg").onchange=e=>{ const f=e.target.files[0]; if(f) loadImageFile(f); e.target.value=""; $("mMenu").classList.remove("show"); };
 $("mRot").onclick=()=>{ if(confirm("Otočit půdorys "+st.cur+" o 90° (značky se otočí s ním)?")){ $("mMenu").classList.remove("show"); rotateFloor(); } };
-$("mOrig").onclick=()=>{ if(!confirm("Vrátit původní půdorys "+st.cur+"? Značky zůstanou, měřítko se zruší.")) return; st.floors[st.cur].custom=false; st.floors[st.cur].scale=null; draftPts=[]; calP1=null; calP2=null; try{localStorage.removeItem(LS+"img_"+st.cur);}catch(e){} save(); delete imgSize[st.cur]; $("mMenu").classList.remove("show"); showFloor(st.cur); };
+$("mOrig").onclick=()=>{ if(!confirm("Vrátit původní půdorys "+st.cur+"? Značky zůstanou, měřítko se zruší.")) return; st.floors[st.cur].custom=false; st.floors[st.cur].scale=null; planImages[st.cur]=null; draftPts=[]; calP1=null; calP2=null; try{localStorage.removeItem(LS+"img_"+st.cur);}catch(e){} save(); delete imgSize[st.cur]; $("mMenu").classList.remove("show"); showFloor(st.cur); };
 $("mClear").onclick=()=>{ if(!items().length) return; if(confirm("Opravdu smazat všechny značky na "+st.cur+"? (jde vrátit tlačítkem Zpět)")){ snapshot(); st.floors[st.cur].items=[]; save(); render(); $("mMenu").classList.remove("show"); } };
 $("mBackup").onclick=async()=>{
   const data={app:"gch-zakreslovac",v:1,state:st,images:{}}; FLOORS.forEach(f=>{ if(st.floors[f].custom) data.images[f]=imgSrc(f); });
@@ -1357,16 +1484,26 @@ $("mBackup").onclick=async()=>{
 };
 $("mRestore").onclick=()=>$("fileJson").click();
 $("fileJson").onchange=e=>{ const file=e.target.files[0]; e.target.value=""; if(!file) return;
-  file.text().then(t=>{ const d=JSON.parse(t); if(!d||d.app!=="gch-zakreslovac") throw 0;
-    snapshot(); FLOORS.forEach(f=>{ if(d.images&&d.images[f]) localStorage.setItem(LS+"img_"+f,d.images[f]); });
-    st=normalize(Object.assign(load(), d.state));
+  file.text().then(async t=>{
+    const d=JSON.parse(t);
+    if(d&&d.app==="gch-zakreslovac"&&d.v===2&&Array.isArray(d.plans)){ await importLibraryText(t); $("mMenu").classList.remove("show"); toast("Načtená záloha celé knihovny"); return; }
+    if(!d||d.app!=="gch-zakreslovac"||!d.state) throw 0;
+    snapshot();
+    FLOORS.forEach(f=>{ planImages[f]=(d.images&&d.images[f])||null; });
+    const id=activePlanId, created=activeCreatedAt;
+    st=normalize(d.state);
+    activePlanId=id; activeCreatedAt=created;
+    if(!activePlanId){ activePlanId=newId(); activeCreatedAt=new Date().toISOString(); }
     FLOORS.forEach(f=>{ delete imgSize[f]; });
     draftPts=[]; calP1=null; calP2=null;
-    saveNow(); updProj(); $("mMenu").classList.remove("show"); showFloor(st.cur); toast("Záloha načtena"); })
-  .catch(()=>toast("Soubor zálohy se nepodařilo načíst")); };
+    await saveNow(); updProj(); $("mMenu").classList.remove("show"); showFloor(st.cur); toast("Záloha načtena do tohoto půdorysu");
+  }).catch(()=>toast("Soubor zálohy se nepodařilo načíst")); };
 
 /* ---------- UI ---------- */
-function updProj(){ document.title=st.project+" – zakreslovač"; }
+function updProj(){
+  document.title=(st.project||"Zakázka")+" – zakreslovač";
+  const b=$("planName"); if(b) b.textContent=st.project||"Nová zakázka";
+}
 function updHint(){
   const n=items().length, rt=floorRoutes(st.cur).length;
   let t;
@@ -1604,10 +1741,271 @@ try{
   else if(location.hash==="#pudorys") startMode="plan";
   else if(localStorage.getItem(MODE_KEY)==="board") startMode="board";
 }catch(e){}
+function fmtStamp(iso){
+  if(!iso) return "";
+  const d=new Date(iso);
+  if(isNaN(d.getTime())) return "";
+  return d.toLocaleString("cs-CZ",{day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+function closeLib(){ $("mLib").classList.remove("show"); closeAsk(null); }
+let askResolve=null;
+function askName(label, value, okText){
+  return new Promise(resolve=>{
+    askResolve=resolve;
+    $("libAskLabel").textContent=label;
+    $("libAskInput").value=value||"";
+    $("libAskOk").textContent=okText||"Uložit";
+    $("libAsk").style.display="block";
+    setTimeout(()=>{ const i=$("libAskInput"); i.focus(); i.select(); }, 40);
+  });
+}
+function closeAsk(val){
+  $("libAsk").style.display="none";
+  const r=askResolve; askResolve=null;
+  if(r) r(val);
+}
+function freshView(){
+  selId=null; draftPts=[]; calP1=null; calP2=null;
+  FLOORS.forEach(f=>{ delete imgSize[f]; });
+  undoStack=[];
+  updUndo(); updProj();
+  showFloor(st.cur);
+}
+async function openPlan(id){
+  if(id===activePlanId){ closeLib(); return; }
+  await saveNow();
+  const rec=await GCHZLib.getPlan(id);
+  if(!rec){ toast("Půdorys se nepodařilo otevřít"); return; }
+  applyRecord(rec);
+  freshView();
+  toast("Otevřeno: "+(rec.name||"půdorys"));
+  renderLib();
+}
+async function createPlan(name){
+  await saveNow();
+  const s=emptyPlanState();
+  s.project=(name||"Nová zakázka").trim()||"Nová zakázka";
+  const now=new Date().toISOString();
+  const rec={id:newId(), name:s.project, createdAt:now, updatedAt:now, summary:planSummary(s,{}), state:s, images:{"1NP":null,"2NP":null}};
+  if(window.GCHZLib) await GCHZLib.putPlan(rec);
+  applyRecord(rec);
+  freshView();
+  toast("Nový půdorys je připravený");
+}
+async function duplicatePlan(id, name){
+  await saveNow();
+  const src=id===activePlanId?currentRecord():await GCHZLib.getPlan(id);
+  if(!src) return;
+  const now=new Date().toISOString();
+  const rec=JSON.parse(JSON.stringify(src));
+  rec.id=newId();
+  rec.name=(name||("Kopie – "+(src.name||"půdorys"))).trim();
+  rec.createdAt=now; rec.updatedAt=now;
+  if(rec.state) rec.state.project=rec.name;
+  rec.summary=planSummary(normalize(rec.state), rec.images||{});
+  await GCHZLib.putPlan(rec);
+  applyRecord(rec);
+  freshView();
+  toast("Kopie uložená");
+}
+async function deletePlan(id){
+  await GCHZLib.deletePlan(id);
+  if(id!==activePlanId){ await renderLib(); toast("Půdorys smazán"); return; }
+  const rest=(await GCHZLib.allPlans()).sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
+  if(rest[0]){ applyRecord(rest[0]); freshView(); }
+  else {
+    const s=emptyPlanState();
+    const now=new Date().toISOString();
+    const rec={id:newId(), name:"Nová zakázka", createdAt:now, updatedAt:now, summary:planSummary(s,{}), state:s, images:{"1NP":null,"2NP":null}};
+    s.project="Nová zakázka";
+    rec.state=s;
+    await GCHZLib.putPlan(rec);
+    applyRecord(rec);
+    freshView();
+  }
+  toast("Půdorys smazán");
+  await renderLib();
+}
+async function renamePlan(id, name){
+  const title=(name||"").trim();
+  if(!title) return;
+  if(id===activePlanId){ st.project=title; updProj(); await saveNow(); }
+  else {
+    const rec=await GCHZLib.getPlan(id);
+    if(!rec) return;
+    rec.name=title;
+    if(rec.state) rec.state.project=title;
+    rec.updatedAt=new Date().toISOString();
+    rec.summary=planSummary(normalize(rec.state), rec.images||{});
+    await GCHZLib.putPlan(rec);
+  }
+  await renderLib();
+}
+function openBoard(id){
+  try{ sessionStorage.setItem("gchz-open-panel", id); }catch(e){}
+  closeLib();
+  applyMode("board");
+  const send=()=>{ try{ if(boardFrame.contentWindow) boardFrame.contentWindow.postMessage({type:"gchz-open-panel", id}, "*"); }catch(e){} };
+  if(boardFrame.dataset.loaded==="1") setTimeout(send, 30);
+  else boardFrame.addEventListener("load", ()=>setTimeout(send, 80), {once:true});
+}
+function mergeBoardsLoose(a,b){
+  const acc={format:"rozvadec-editor",version:1,panels:[],company:{name:"",ico:"",address:"",phone:"",logo:""}};
+  for(const src of [a,b]){
+    if(!src||!Array.isArray(src.panels)) continue;
+    for(const p of src.panels){
+      if(!p||!p.id) continue;
+      const i=acc.panels.findIndex(x=>x.id===p.id);
+      if(i<0) acc.panels.push(p);
+      else if(String(p.updatedAt||"")>=String(acc.panels[i].updatedAt||"")) acc.panels[i]=p;
+    }
+    const o=src.company||{};
+    if(!acc.company.name&&!acc.company.logo&&(o.name||o.ico||o.logo)) acc.company=Object.assign({},acc.company,o);
+  }
+  return acc;
+}
+async function exportAll(){
+  await saveNow();
+  const plans=window.GCHZLib?await GCHZLib.allPlans():[];
+  let boards=null;
+  try{ boards=await GCHZLib.getKv("board-db"); }catch(e){}
+  if(!boards){ try{ boards=JSON.parse(localStorage.getItem("rozvadec-editor-v1")||"null"); }catch(e){} }
+  const data={app:"gch-zakreslovac", v:2, exportedAt:new Date().toISOString(), plans, boards};
+  const file=new File([JSON.stringify(data)], "zakreslovac-zaloha.json", {type:"application/json"});
+  await shareOrDownload([file]);
+}
+async function importLibraryText(text){
+  const d=JSON.parse(text);
+  if(!d||d.app!=="gch-zakreslovac") throw new Error("format");
+  if(d.v===2 && Array.isArray(d.plans)){
+    for(const p of d.plans){
+      if(!p||!p.id||!p.state) continue;
+      const state=normalize(p.state);
+      const images=p.images||{};
+      await GCHZLib.putPlan(Object.assign({}, p, {state, summary:p.summary||planSummary(state, images), images}));
+    }
+    if(d.boards){
+      let cur=null;
+      try{ cur=await GCHZLib.getKv("board-db"); }catch(e){}
+      const merged=mergeBoardsLoose(cur, d.boards);
+      await GCHZLib.setKv("board-db", merged);
+      try{ localStorage.setItem("rozvadec-editor-v1", JSON.stringify(merged)); }catch(e){}
+      try{ if(boardFrame.contentWindow) boardFrame.contentWindow.postMessage({type:"gchz-reload"}, "*"); }catch(e){}
+    }
+    const rec=await GCHZLib.getPlan(activePlanId);
+    if(rec){ applyRecord(rec); freshView(); }
+    return;
+  }
+  if(!d.state) throw new Error("format");
+  const s=normalize(d.state);
+  const images={};
+  FLOORS.forEach(f=>{ if(d.images&&d.images[f]) images[f]=d.images[f]; });
+  const now=new Date().toISOString();
+  const rec={id:newId(), name:s.project||"Načtená záloha", createdAt:now, updatedAt:now, summary:planSummary(s, images), state:s, images};
+  await GCHZLib.putPlan(rec);
+  applyRecord(rec);
+  freshView();
+}
+async function renderLib(){
+  const box=$("libPlans"); if(!box) return;
+  let plans=[];
+  try{ plans=await GCHZLib.allPlans(); }catch(e){ plans=[]; }
+  plans.sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
+  box.innerHTML=plans.length?plans.map(p=>`<article class="lib-card${p.id===activePlanId?" on":""}">
+    <h3>${esc(p.name||"bez názvu")}</h3>
+    <div class="meta">${esc(fmtStamp(p.updatedAt)||"bez data")} · ${esc(p.summary||"")}</div>
+    <div class="lib-actions">
+      <button type="button" data-open="${esc(p.id)}">Otevřít</button>
+      <button type="button" data-ren="${esc(p.id)}">Přejmenovat</button>
+      <button type="button" data-dup="${esc(p.id)}">Duplikovat</button>
+      <button type="button" class="danger" data-del="${esc(p.id)}">Smazat</button>
+    </div></article>`).join(""):`<p class="small">Zatím žádný půdorys.</p>`;
+  box.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openPlan(b.dataset.open));
+  box.querySelectorAll("[data-ren]").forEach(b=>b.onclick=async()=>{
+    const p=plans.find(x=>x.id===b.dataset.ren); if(!p) return;
+    const name=await askName("Nový název půdorysu", p.name, "Přejmenovat");
+    if(name&&name.trim()) await renamePlan(p.id, name);
+  });
+  box.querySelectorAll("[data-dup]").forEach(b=>b.onclick=async()=>{
+    const p=plans.find(x=>x.id===b.dataset.dup); if(!p) return;
+    const name=await askName("Název kopie", "Kopie – "+(p.name||"půdorys"), "Vytvořit kopii");
+    if(name&&name.trim()) await duplicatePlan(p.id, name);
+  });
+  box.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
+    const p=plans.find(x=>x.id===b.dataset.del); if(!p) return;
+    if(!confirm("Smazat půdorys „"+(p.name||"bez názvu")+"“? Fotky i značky z tohoto telefonu zmizí.")) return;
+    await deletePlan(p.id);
+  });
+  let dbBoard=null, lsBoard=null;
+  try{ dbBoard=await GCHZLib.getKv("board-db"); }catch(e){}
+  try{ lsBoard=JSON.parse(localStorage.getItem("rozvadec-editor-v1")||"null"); }catch(e){}
+  const picked=window.GCHZLib&&GCHZLib.pickBoardDb?GCHZLib.pickBoardDb(dbBoard, lsBoard):(dbBoard||lsBoard);
+  const panels=((picked&&picked.panels)||[]).slice().sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
+  $("libBoards").innerHTML=panels.length?panels.map(p=>{
+    const n=Array.isArray(p.circuits)?p.circuits.length:0;
+    return `<article class="lib-card"><h3>${esc(p.name||"bez názvu")}</h3>
+      <div class="meta">${esc(p.job||"bez zakázky")} · ${esc(fmtStamp(p.updatedAt)||"bez data")} · ${esc(czCount(n,"obvod","obvody","obvodů"))}</div>
+      <div class="lib-actions"><button type="button" data-board="${esc(p.id)}">Otevřít</button></div></article>`;
+  }).join(""):`<p class="small">Zatím žádný rozvaděč. Přepni nahoře na Rozvaděč a založ ho, uloží se sám.</p>`;
+  $("libBoards").querySelectorAll("[data-board]").forEach(b=>b.onclick=()=>openBoard(b.dataset.board));
+}
+function wireLibrary(){
+  $("bLib").onclick=()=>{ $("mLib").classList.add("show"); renderLib(); };
+  $("libClose").onclick=closeLib;
+  $("mLib").addEventListener("click",e=>{ if(e.target.id==="mLib") closeLib(); });
+  $("libAskCancel").onclick=()=>closeAsk(null);
+  $("libAskOk").onclick=()=>closeAsk($("libAskInput").value);
+  $("libAskInput").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); closeAsk($("libAskInput").value); } });
+  $("libNewPlan").onclick=async()=>{
+    const name=await askName("Název nového půdorysu", "Nová zakázka", "Založit");
+    if(!name||!name.trim()) return;
+    await createPlan(name);
+    await renderLib();
+  };
+  $("libDupPlan").onclick=async()=>{
+    const name=await askName("Název kopie", "Kopie – "+(st.project||"půdorys"), "Vytvořit kopii");
+    if(!name||!name.trim()) return;
+    await duplicatePlan(activePlanId, name);
+    await renderLib();
+  };
+  $("libExport").onclick=()=>exportAll().catch(()=>toast("Zálohu se nepodařilo uložit"));
+  $("libImport").onclick=()=>$("fileLib").click();
+  $("fileLib").onchange=e=>{
+    const file=e.target.files[0]; e.target.value=""; if(!file) return;
+    file.text().then(async t=>{ await importLibraryText(t); await renderLib(); toast("Záloha načtena"); })
+      .catch(()=>toast("Soubor zálohy se nepodařilo načíst"));
+  };
+  $("planName").onclick=async()=>{
+    $("mLib").classList.add("show");
+    await renderLib();
+    const name=await askName("Název půdorysu", st.project||"", "Přejmenovat");
+    if(name&&name.trim()&&name.trim()!==st.project){ await renamePlan(activePlanId, name); toast("Přejmenováno"); }
+  };
+}
+async function bootPlans(){
+  let plans=[], idbOk=true;
+  try{ plans=await GCHZLib.allPlans(); }
+  catch(e){ idbOk=false; plans=[]; }
+  if(!plans.length){
+    const mig=migratedPlan();
+    if(idbOk){ try{ await GCHZLib.putPlan(mig); }catch(e){ idbOk=false; } }
+    applyRecord(mig);
+  }else{
+    let id=null;
+    try{ id=localStorage.getItem(ACTIVE_KEY); }catch(e){}
+    const rec=plans.find(p=>p.id===id)||plans.slice().sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")))[0];
+    applyRecord(rec);
+  }
+  plansReady=true;
+  updProj(); updUndo();
+  showFloor(st.cur);
+  setSaveUi("ok");
+}
 if(startMode==="board") document.body.classList.add("mode-board");
-showFloor(st.cur);
 applyMode(startMode);
-window.__gch={st:()=>st, counts, sumText, exportFloor, renderFloorCanvas, floorsToPdf, SYMS, floorChase, normalize, fmtM, parseDec, HEIGHT_GROUPS, allocId, applyMode, printBw};
+wireLibrary();
+bootPlans();
+window.__gch={st:()=>st, counts, sumText, exportFloor, renderFloorCanvas, floorsToPdf, SYMS, floorChase, normalize, fmtM, parseDec, HEIGHT_GROUPS, allocId, applyMode, printBw, planImages:()=>planImages, saveNow, bootPlans};
 </script>
 </body>
 </html>
