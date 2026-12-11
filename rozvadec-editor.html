@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rozvaděče – návrhář</title>
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--border:#e3e5ea;--text:#1f2329;--muted:#6b7280;--accent:#0d9488;--accent-dark:#0f766e;--accent-soft:#ccfbf1;--accent-border:#8fd9cf;--danger:#dc2626;--success:#16a34a;--warning:#d97706;--rcbo:#2563eb}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{display:flex;flex-direction:column;min-height:100vh;padding:14px 18px 30px;gap:12px;max-width:1500px;margin:0 auto}
+header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header.top h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+header.top .sub{color:var(--muted);font-size:12px}
+.spacer{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border:1px solid var(--border);background:#fff;border-radius:7px;cursor:pointer;white-space:nowrap;color:#374151;font-size:12px}
+.btn:hover{background:#fafafa;border-color:#cfd3da}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--accent-dark)}
+.btn.danger{color:var(--danger)}
+.btn.small{height:24px;font-size:11px;padding:0 8px}
+.btn.icon{width:30px;padding:0;justify-content:center}
+.btn.icon.small{width:24px}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:#f1f2f4}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 10px;font-size:15px;font-weight:700}
+.card h4{margin:14px 0 4px;font-size:13px;font-weight:700}
+.muted{color:var(--muted)}
+.hint{font-size:11px;color:var(--muted)}
+#status{font-size:11px;color:var(--muted);min-height:16px}
+#status.warn{color:var(--danger);font-weight:600}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--border);overflow-x:auto}
+.tab{border:0;background:none;border-bottom:2px solid transparent;padding:10px 2px;margin-bottom:-1px;cursor:pointer;color:var(--muted);font-weight:500;white-space:nowrap}
+.tab:hover{color:var(--text)}
+.tab.active{border-bottom-color:var(--accent);color:var(--text)}
+table.tbl{width:100%;border-collapse:collapse;background:#fff}
+table.tbl th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
+table.tbl td{padding:8px 10px;border-bottom:1px solid #f0f1f4;vertical-align:middle}
+table.tbl tr.click{cursor:pointer}
+table.tbl tr.click:hover td{background:#f6fbfa}
+table.tbl .r{text-align:right}
+table.tbl .c{text-align:center}
+.empty{padding:22px;text-align:center;color:var(--muted)}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid}
+.b-rcbo{color:var(--rcbo);border-color:#93b4f5;background:#eef3fe}
+.b-shared{color:var(--success);border-color:#8fd3a8;background:#ecf8f0}
+.b-bare{color:var(--danger);border-color:#f2a7a7;background:#fdf0f0}
+.search{height:30px;border:1px solid var(--border);border-radius:7px;padding:0 10px;min-width:240px;background:#fff}
+.field{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}
+.field>span{font-size:12px;font-weight:500}
+.field>small{font-size:11px;color:var(--muted)}
+.field input,.field select,.field textarea{height:32px;border:1px solid var(--border);border-radius:7px;padding:0 9px;background:#fff;width:100%}
+.field textarea{height:60px;padding:6px 9px}
+.field input:focus,.field select:focus,.search:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.field.err input{border-color:var(--danger)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 14px}
+@media(max-width:700px){.grid2,.grid3{grid-template-columns:1fr}}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f2329;color:#fff;padding:9px 15px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:80;max-width:90vw}
+.toast.show{opacity:.96}
+.modal-bg{position:fixed;inset:0;background:rgba(20,22,28,.45);display:none;align-items:center;justify-content:center;z-index:60}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:12px;padding:18px 20px;max-width:560px;width:calc(100% - 32px);max-height:calc(100vh - 40px);overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.modal h2{margin:0 0 14px;font-size:16px}
+.modal .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.alert{padding:9px 12px;border-radius:8px;font-size:12px;margin-bottom:10px}
+.alert.ok{background:#ecf8f0;color:#166534;border:1px solid #bfe5cc}
+.alert.err{background:#fdf0f0;color:#991b1b;border:1px solid #f4c3c3}
+.back{color:var(--muted);text-decoration:none;font-size:12px;cursor:pointer;background:none;border:0;padding:0}
+.back:hover{color:var(--text)}
+dl.sum{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
+dl.sum dt{font-size:12px;color:var(--muted)}
+dl.sum dd{margin:0;font-weight:600}
+ul.warn{margin:0;padding-left:18px}
+ul.warn li{margin-bottom:4px}
+/* DIN lišta */
+.railwrap{overflow-x:auto;padding-bottom:4px}
+.railrows{display:flex;flex-direction:column;gap:16px;min-width:fit-content}
+.railrow{display:flex;align-items:flex-start;gap:8px}
+.railside{width:64px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:6px}
+.railside .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.railside input{width:56px;height:28px;text-align:center;border:1px solid var(--border);border-radius:6px;font-size:12px}
+.rail{position:relative;border:1px solid var(--border);background:#f8f9fb;border-radius:7px;padding:8px}
+.rail.over{border-color:var(--danger);background:#fdf3f3}
+.rail.drop{border-color:var(--accent);background:#effbf9}
+.rail .grid{position:absolute;top:8px;bottom:8px;left:8px;border-radius:3px;background:repeating-linear-gradient(90deg,transparent,transparent 29px,rgba(148,163,184,.25) 29px,rgba(148,163,184,.25) 30px);pointer-events:none}
+.rail .blocks{position:relative;height:80px}
+.rail .links{position:relative;height:20px;margin-top:4px}
+.blk{position:absolute;top:0;height:80px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:5px;border:1px solid;font-size:10px;line-height:1.15;user-select:none;touch-action:none}
+.blk .v{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-weight:600}
+.blk .h{display:flex;flex-direction:column;align-items:center;padding:0 3px;text-align:center;width:100%}
+.blk .h b{font-weight:600;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blk .h i{font-style:normal;font-size:9px;opacity:.75;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blk.drag{cursor:grab}
+.blk.drag:hover{filter:brightness(.95)}
+.blk.dragging{opacity:.35}
+.blk.fixed{cursor:default}
+.c-rcbo{border-color:rgba(37,99,235,.6);background:rgba(37,99,235,.12);color:#1d4ed8}
+.c-shared{border-color:rgba(22,163,74,.6);background:rgba(22,163,74,.12);color:#15803d}
+.c-bare{border-color:rgba(220,38,38,.6);background:rgba(220,38,38,.12);color:#b91c1c}
+.c-group{border-color:rgba(217,119,6,.7);background:rgba(217,119,6,.18);color:#b45309}
+.c-fixed{border-color:#cfd3da;background:#fff;color:#374151}
+.c-gap{border:1px dashed #cfd3da;background:rgba(255,255,255,.5);flex-direction:column;gap:3px}
+.c-gap input{width:30px;height:22px;text-align:center;border:1px solid var(--border);border-radius:4px;font-size:10px;padding:0}
+.c-gap button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:13px;line-height:1}
+.glink{position:absolute;top:0;height:20px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid var(--warning);border-top:0;border-radius:0 0 5px 5px;background:rgba(217,119,6,.2);color:#b45309;font-size:9px;font-weight:600;white-space:nowrap}
+.glink.drop{border-color:var(--accent);background:rgba(13,148,136,.35);color:var(--accent-dark)}
+.railinfo{font-size:12px;color:var(--muted);margin:3px 0 0 72px}
+.railinfo.over{color:var(--danger);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;border-top:1px solid var(--border);margin-top:14px;padding-top:10px}
+.legend span{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.legend i{width:12px;height:12px;border-radius:3px;border:1px solid;display:inline-block}
+.ghostblk{position:fixed;pointer-events:none;z-index:90;opacity:.9;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+/* tisk náhled */
+.pages{display:flex;flex-direction:column;gap:14px;align-items:flex-start;margin-top:12px}
+.pages .pg{background:#fff;border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.06);max-width:100%;overflow:auto}
+.pages .pg svg{display:block;max-width:100%;height:auto}
+#tabBody .card+.card{margin-top:12px}
+#printArea{display:none}
+@media print{
+  html,body{background:#fff}
+  #app,.modal-bg,.toast{display:none!important}
+  #printArea{display:block!important}
+  #printArea .pp{page-break-after:always;break-after:page;overflow:hidden}
+  #printArea .pp:last-child{page-break-after:auto;break-after:auto}
+  #printArea svg{display:block}
+}
+</style>
+<style id="pageStyle"></style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div>
+      <h1>Rozvaděče</h1>
+      <div class="sub">Návrhář rozvaděčů — spočítá moduly, doporučí skříň a upozorní na chybějící ochranu.</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="row">
+      <button class="btn" id="btnUndo" title="Vrátit poslední změnu (Ctrl+Z)">↶ Zpět</button>
+      <button class="btn" id="btnExport" title="Stáhne zálohu všech rozvaděčů jako JSON">Export JSON</button>
+      <button class="btn" id="btnImport" title="Načte zálohu JSON (sloučí se s tím, co tu už je)">Import JSON</button>
+      <button class="btn primary" id="btnSavePdf" title="Uloží PDF a JSON do zvolené složky v počítači; potom se tam změny ukládají samy">Uložit PDF do složky</button>
+      <input type="file" id="fileImport" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <div id="status"></div>
+  <main id="view"></main>
+</div>
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+<div id="printArea"></div>
+<script>
+"use strict";
+/* ===== pomocné ===== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const num=(v,d=0)=>{const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:d;};
+const fmtNum=n=>String(n).replace(".",",");
+const money=n=>new Intl.NumberFormat("cs-CZ",{style:"currency",currency:"CZK",maximumFractionDigits:2}).format(n||0);
+const today=()=>{const d=new Date();return d.getDate()+". "+(d.getMonth()+1)+". "+d.getFullYear();};
+const fmtDate=s=>{if(!s)return"";const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s);return m?(+m[3])+". "+(+m[2])+". "+m[1]:s;};
+function slug(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").toLowerCase().slice(0,60);}
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("show"),2600);}
+function setStatus(msg,warn){const s=$("#status");s.textContent=msg;s.classList.toggle("warn",!!warn);}
+
+/* ===== konstanty převzaté z Auctusu ===== */
+const CURRENTS=[6,10,13,16,20,25,32,40,50,63];
+const CHARS=["B","C","D"];
+const SENS=["0,01","0,03","0,1","0,3","0,5"];
+const KIND_LABEL={"zásuvkový":"Zásuvkový","světelný":"Světelný","spotřebič":"Spotřebič"};
+const KIND_SHORT={"zásuvkový":"zásuvky","světelný":"světla","spotřebič":"spotřebič"};
+const PROT_LABEL={rcbo:"RCBO",shared:"Sdílený chránič",bare:"Bez chrániče"};
+const DEFAULT_CURRENT={"zásuvkový":16,"světelný":10,"spotřebič":16};
+const MODULE_MM=17.5;
+const poles=ph=>ph==="3"?3:1;
+
+/* ===== data ===== */
+const STORE_KEY="rozvadec-editor-v1";
+const BACKUP_KEY="rozvadec-editor-v1-predchozi";
+let db=null;
+function emptyDb(){return{format:"rozvadec-editor",version:1,panels:[],company:{name:"",ico:"",address:"",phone:"",logo:""}};}
+function newPanel(name,job){
+  return{id:uid(),name:name||"Nový rozvaděč",job:job||"",phases:"3",reserveMargin:20,
+    mainModules:4,mainRatedCurrent:"",mainCable:"",mainItem:"",mainPrice:"",
+    spdModules:4,spdItem:"",spdPrice:"",otherModules:0,
+    enclosureName:"",enclosurePrice:"",
+    feedSide:"top",outSide:"bottom",mountType:"zapuštěný",
+    standard:"61439-3",serialNumber:"",productionDate:"",ratedCurrent:"",ipRating:"",ikRating:"",shortCircuitCurrent:"",
+    rowWidths:[24],circuits:[],groups:[],accessories:[],layout:[],
+    createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+}
+function normPanel(p){
+  const d=newPanel();const o=Object.assign(d,p||{});
+  o.id=o.id||uid();
+  for(const k of["circuits","groups","accessories","layout"])if(!Array.isArray(o[k]))o[k]=[];
+  if(!Array.isArray(o.rowWidths)||!o.rowWidths.length)o.rowWidths=[24];
+  o.phases=String(o.phases)==="1"?"1":"3";
+  o.circuits=o.circuits.map(c=>Object.assign({id:uid(),name:"Okruh",kind:"zásuvkový",phase:"1",protection:"rcbo",groupId:null,modules:1,cable:"",ratedCurrent:null,characteristic:null,item:"",price:""},c,{phase:String(c.phase)==="3"?"3":"1"}));
+  o.groups=o.groups.map(g=>Object.assign({id:uid(),name:"Chránič",phase:"1",modules:2,circuitCount:0,ratedCurrent:null,sensitivity:null,item:"",price:""},g,{phase:String(g.phase)==="3"?"3":"1"}));
+  o.accessories=o.accessories.map(a=>Object.assign({id:uid(),name:"",qty:1,price:""},a));
+  o.layout=o.layout.filter(e=>e&&e.kind).map(e=>Object.assign({id:uid(),row:0,startModule:0,modules:4,refId:null},e));
+  return o;
+}
+function normDb(d){
+  if(!d||typeof d!=="object")return null;
+  const o=emptyDb();
+  if(Array.isArray(d.panels))o.panels=d.panels.map(normPanel);
+  else if(d.format==="rozvadec-editor-panel"&&d.panel)o.panels=[normPanel(d.panel)];
+  else if(Array.isArray(d.circuits))o.panels=[normPanel(d)];
+  else return null;
+  if(d.company)o.company=Object.assign(o.company,d.company);
+  return o;
+}
+function load(){
+  try{const raw=localStorage.getItem(STORE_KEY);if(raw){const d=normDb(JSON.parse(raw));if(d){db=d;return true;}}}catch(e){}
+  try{const raw=localStorage.getItem(BACKUP_KEY);if(raw){const d=normDb(JSON.parse(raw));if(d){db=d;setStatus("Hlavní uložení bylo poškozené, načetla se předchozí verze.",true);return true;}}}catch(e){}
+  db=emptyDb();return false;
+}
+let lastSavedRaw=null;
+function persist(){
+  try{
+    const raw=JSON.stringify(db);
+    if(lastSavedRaw&&lastSavedRaw!==raw)localStorage.setItem(BACKUP_KEY,lastSavedRaw);
+    localStorage.setItem(STORE_KEY,raw);lastSavedRaw=raw;
+    setStatus("Uloženo v prohlížeči "+new Date().toLocaleTimeString("cs-CZ")+(saveDirHandle?" · složka: "+(saveDirHandle.name||"vybraná"):" · tip: pro jistotu „Uložit PDF do složky“ nebo Export JSON"));
+  }catch(e){setStatus("POZOR: uložení do prohlížeče selhalo ("+e.message+"). Hned udělej Export JSON!",true);}
+}
+/* undo */
+const undoStack=[];
+function pushUndo(){undoStack.push(JSON.stringify(db));if(undoStack.length>60)undoStack.shift();}
+function undo(){if(!undoStack.length){toast("Není co vrátit.");return;}db=normDb(JSON.parse(undoStack.pop()));if(ui.panelId&&!getPanel(ui.panelId))ui.panelId=null;persist();render();scheduleFolderSave();toast("Vráceno.");}
+/* každá změna jde přes mutate -> undo + autosave */
+function mutate(fn,opts){
+  pushUndo();
+  const p=ui.panelId?getPanel(ui.panelId):null;
+  fn(p);
+  if(p)p.updatedAt=new Date().toISOString();
+  persist();
+  if(!opts||!opts.noRender)render();
+  scheduleFolderSave();
+}
+const getPanel=id=>db.panels.find(p=>p.id===id);
+
+/* ===== výpočty ===== */
+function circuitModulesSuggest(phase,protection){return phase==="3"?(protection==="rcbo"?4:3):(protection==="rcbo"?2:1);}
+function circuitRating(c){return (c.characteristic||"B")+(c.ratedCurrent||DEFAULT_CURRENT[c.kind]||16)+"/"+poles(c.phase);}
+function groupRating(g){return (g.ratedCurrent||40)+"/"+(poles(g.phase)+1)+"/"+(g.sensitivity||"0,03");}
+function fixedSum(p){return Math.max(0,p.mainModules|0)+Math.max(0,p.spdModules|0)+Math.max(0,p.otherModules|0);}
+function feedRow(p,rowCount){const n=rowCount!=null?rowCount:p.rowWidths.length;return p.feedSide==="bottom"?Math.max(0,n-1):0;}
+function rowWidth(p,i){return p.rowWidths[i]!=null?p.rowWidths[i]:(p.rowWidths[p.rowWidths.length-1]||24);}
+function entryModules(p,e){
+  if(e.kind==="gap")return Math.max(1,e.modules||4);
+  if(e.kind==="circuit"){const c=p.circuits.find(x=>x.id===e.refId);return c?Math.max(1,c.modules|0):0;}
+  if(e.kind==="group"){const g=p.groups.find(x=>x.id===e.refId);return g?Math.max(1,g.modules|0):0;}
+  return 0;
+}
+/* bloky na liště (obdoba funkce es v Auctusu) */
+function railBlocks(p){
+  let t=0;const fixed=[];
+  const fx=(id,label,m)=>{const b={entryId:id,kind:"fixed",refId:null,label,sub:"",modules:m,startModule:t,cls:"c-fixed",groupId:null,fixed:true};t+=m;return b;};
+  if(p.mainModules>0)fixed.push(fx("fixed-main","Hlavní jistič / HDO",p.mainModules|0));
+  if(p.spdModules>0)fixed.push(fx("fixed-spd","Přepěťová ochrana",p.spdModules|0));
+  if(p.otherModules>0)fixed.push(fx("fixed-other","Ostatní",p.otherModules|0));
+  const cm=new Map(p.circuits.map(c=>[c.id,c])),gm=new Map(p.groups.map(g=>[g.id,g])),byRow=new Map();
+  for(const e of p.layout){
+    let b=null;
+    if(e.kind==="gap")b={entryId:e.id,kind:"gap",refId:null,label:"",sub:"",modules:Math.max(1,e.modules||4),startModule:e.startModule,cls:"c-gap",groupId:null,fixed:false};
+    else if(e.kind==="circuit"){const c=cm.get(e.refId);if(c)b={entryId:e.id,kind:"circuit",refId:c.id,label:c.name||"Okruh",sub:c.phase+"F · "+(KIND_SHORT[c.kind]||c.kind),rating:circuitRating(c),modules:Math.max(1,c.modules|0),startModule:e.startModule,cls:"c-"+c.protection,groupId:c.protection==="shared"?c.groupId:null,fixed:false};}
+    else if(e.kind==="group"){const g=gm.get(e.refId);if(g)b={entryId:e.id,kind:"group",refId:g.id,label:g.name||"Chránič",sub:g.phase+"F chránič",rating:groupRating(g),modules:Math.max(1,g.modules|0),startModule:e.startModule,cls:"c-group",groupId:null,fixed:false};}
+    if(!b)continue;
+    const arr=byRow.get(e.row)||[];arr.push(b);byRow.set(e.row,arr);
+  }
+  for(const a of byRow.values())a.sort((x,y)=>x.startModule-y.startModule);
+  return{fixed,byRow};
+}
+function railRows(p){
+  const{fixed,byRow}=railBlocks(p);
+  const n=Math.max(p.rowWidths.length,...Array.from(byRow.keys(),k=>k+1),1);
+  const D=feedRow(p);
+  return Array.from({length:n},(_,i)=>({index:i,width:rowWidth(p,i),blocks:[...(i===D?fixed:[]),...(byRow.get(i)||[])]}));
+}
+/* oranžové pruhy chráničů pod lištou */
+function groupSpans(blocks,p){
+  const names=new Map(p.groups.map(g=>[g.id,g.name||"Chránič"]));const out=[];
+  for(const b of[...blocks].sort((a,c)=>a.startModule-c.startModule)){
+    const gid=b.kind==="group"?b.refId:b.groupId;if(!gid)continue;
+    const last=out[out.length-1];
+    if(last&&last.groupId===gid&&last.startModule+last.modules===b.startModule)last.modules+=b.modules;
+    else out.push({groupId:gid,label:names.get(gid)||"",startModule:b.startModule,modules:b.modules});
+  }
+  return out.filter(s=>s.modules>0);
+}
+/* nejbližší volné místo (funkce w v Auctusu) */
+function findFree(occ,want,size,min,max){
+  const ok=t=>t>=min&&t+size<=max&&!occ.some(o=>t<o.to&&t+size>o.from);
+  const r=Math.max(min,Math.min(want,max-size));
+  if(ok(r))return r;
+  for(let d=1;d<=max-min;d++){if(ok(r-d))return r-d;if(ok(r+d))return r+d;}
+  return null;
+}
+function rowOcc(p,row,exceptId){
+  return p.layout.filter(e=>e.row===row&&e.id!==exceptId).map(e=>({from:e.startModule,to:e.startModule+entryModules(p,e)})).filter(o=>o.to>o.from);
+}
+function rowMin(p,row){return row===feedRow(p)?fixedSum(p):0;}
+/* umístění nového přístroje na lištu */
+function placeEntry(p,entry,preferRow,preferStart){
+  const size=entryModules(p,entry)||1;
+  if(preferRow!=null){
+    const r=preferRow,max=rowWidth(p,r),occ=rowOcc(p,r,entry.id),s=findFree(occ,preferStart||0,size,rowMin(p,r),max);
+    if(s!=null&&(preferStart==null||s===preferStart)){entry.row=r;entry.startModule=s;return;}
+  }
+  for(let r=0;r<p.rowWidths.length;r++){
+    const max=rowWidth(p,r),min=rowMin(p,r),occ=rowOcc(p,r,entry.id);
+    const end=occ.reduce((m,o)=>Math.max(m,o.to),min);
+    if(end+size<=max){entry.row=r;entry.startModule=end;return;}
+  }
+  for(let r=0;r<p.rowWidths.length;r++){
+    const s=findFree(rowOcc(p,r,entry.id),rowMin(p,r),size,rowMin(p,r),rowWidth(p,r));
+    if(s!=null){entry.row=r;entry.startModule=s;return;}
+  }
+  /* nevejde se nikam -> nová lišta */
+  const wasBottomFeed=p.feedSide==="bottom";
+  p.rowWidths.push(p.rowWidths[p.rowWidths.length-1]||24);
+  if(wasBottomFeed){
+    /* pevné bloky jsou na poslední liště -> přidaná lišta je nová poslední, posuň obsah staré poslední */
+    const old=p.rowWidths.length-2;
+    for(const e of p.layout)if(e.row===old)e.row=old+1;
+    entry.row=old;entry.startModule=0;return;
+  }
+  entry.row=p.rowWidths.length-1;entry.startModule=rowMin(p,entry.row);
+}
+function addLayoutFor(p,kind,refId){
+  const e={id:uid(),kind,refId,row:0,startModule:0,modules:0};
+  /* okruh se sdíleným chráničem zkus dát hned za jeho skupinu */
+  let pr=null,ps=null;
+  if(kind==="circuit"){
+    const c=p.circuits.find(x=>x.id===refId);
+    if(c&&c.protection==="shared"&&c.groupId){
+      const ids=new Set([c.groupId,...p.circuits.filter(x=>x.protection==="shared"&&x.groupId===c.groupId).map(x=>x.id)]);
+      const mine=p.layout.filter(l=>ids.has(l.refId));
+      if(mine.length){
+        const gEntry=p.layout.find(l=>l.refId===c.groupId)||mine[0];
+        pr=gEntry.row;ps=Math.max(...mine.filter(l=>l.row===pr).map(l=>l.startModule+entryModules(p,l)));
+      }
+    }
+  }
+  p.layout.push(e);placeEntry(p,e,pr,ps);
+  return e;
+}
+function removeLayoutFor(p,refId){p.layout=p.layout.filter(e=>e.refId!==refId);}
+/* přeskládání po změně šířky přístroje: když se překrývá, přesuň na volné místo */
+function fixOverlaps(p){
+  for(const e of[...p.layout].sort((a,b)=>a.row-b.row||a.startModule-b.startModule)){
+    const size=entryModules(p,e);const occ=rowOcc(p,e.row,e.id);const min=rowMin(p,e.row);
+    const clash=e.startModule<min||occ.some(o=>e.startModule<o.to&&e.startModule+size>o.from);
+    if(clash){const s=findFree(occ,e.startModule,size,min,Math.max(rowWidth(p,e.row),e.startModule+size+200));if(s!=null)e.startModule=s;}
+  }
+}
+/* Rozmístit automaticky (v Auctusu běží na serveru; tady vlastní algoritmus) */
+function arrange(p){
+  const pos=new Map(p.layout.map(e=>[e.refId||e.id,1000*e.row+e.startModule]));
+  const byPos=(a,b)=>(pos.has(a.id)?pos.get(a.id):1e9)-(pos.has(b.id)?pos.get(b.id):1e9);
+  const units=[];const used=new Set();
+  for(const g of[...p.groups].sort(byPos)){
+    const items=[{kind:"group",refId:g.id,m:Math.max(1,g.modules|0)}];
+    for(const c of p.circuits.filter(c=>c.protection==="shared"&&c.groupId===g.id).sort(byPos)){items.push({kind:"circuit",refId:c.id,m:Math.max(1,c.modules|0)});used.add(c.id);}
+    units.push(items);
+  }
+  const rest=p.circuits.filter(c=>!used.has(c.id));
+  const order={rcbo:0,shared:1,bare:2};
+  for(const c of rest.sort((a,b)=>(order[a.protection]-order[b.protection])||byPos(a,b)))units.push([{kind:"circuit",refId:c.id,m:Math.max(1,c.modules|0)}]);
+  let rowCount=Math.max(1,p.rowWidths.length);
+  for(let attempt=0;attempt<60;attempt++){
+    const D=p.feedSide==="bottom"?rowCount-1:0;
+    const W=i=>p.rowWidths[i]!=null?p.rowWidths[i]:(p.rowWidths[p.rowWidths.length-1]||24);
+    const res=[];let row=0,cur=D===0?fixedSum(p):0,fail=false;
+    const nextRow=()=>{row++;cur=row===D?fixedSum(p):0;};
+    for(const u of units){
+      const total=u.reduce((s,i)=>s+i.m,0);
+      if(row>=rowCount){fail=true;break;}
+      if(cur+total>W(row)&&cur>(row===D?fixedSum(p):0))nextRow();
+      for(const it of u){
+        while(row<rowCount&&cur+it.m>W(row)&&cur>(row===D?fixedSum(p):0))nextRow();
+        if(row>=rowCount){fail=true;break;}
+        res.push({id:uid(),kind:it.kind,refId:it.refId,row,startModule:cur,modules:0});cur+=it.m;
+      }
+      if(fail)break;
+    }
+    if(!fail){
+      while(p.rowWidths.length<rowCount)p.rowWidths.push(p.rowWidths[p.rowWidths.length-1]||24);
+      p.layout=res;return;
+    }
+    rowCount++;
+  }
+}
+/* souhrn (v Auctusu počítá server — tady odvozeno z dat) */
+function computed(p){
+  const dev=p.circuits.reduce((s,c)=>s+Math.max(1,c.modules|0),0)+p.groups.reduce((s,g)=>s+Math.max(1,g.modules|0),0);
+  const used=fixedSum(p)+dev;
+  const withReserve=Math.ceil(used*(1+Math.max(0,num(p.reserveMargin))/100));
+  const rows=railRows(p);
+  const railCap=rows.reduce((s,r)=>s+r.width,0);
+  const prices=[];const addP=(v,q=1)=>{const n=num(v,NaN);if(isFinite(n))prices.push(n*q);};
+  addP(p.mainPrice);addP(p.spdPrice);p.circuits.forEach(c=>addP(c.price));p.groups.forEach(g=>addP(g.price));p.accessories.forEach(a=>addP(a.price,num(a.qty,0)));
+  const encPrice=num(p.enclosurePrice,NaN);
+  const material=prices.reduce((s,x)=>s+x,0)+(isFinite(encPrice)?encPrice:0);
+  const hasPrices=prices.length>0||isFinite(encPrice);
+  return{modules:{used,withReserve,railCap},rows,material,hasPrices,warnings:warnings(p,rows)};
+}
+function warnings(p,rows){
+  const w=[];const gm=new Map(p.groups.map(g=>[g.id,g]));
+  if(!p.circuits.length)w.push("Rozvaděč zatím nemá žádné okruhy.");
+  for(const c of p.circuits){
+    const n="„"+(c.name||"Okruh")+"“";
+    if(c.protection==="bare")w.push("Okruh "+n+" je bez chrániče (bez proudové ochrany).");
+    if(c.protection==="shared"&&(!c.groupId||!gm.has(c.groupId)))w.push("Okruh "+n+" má sdílený chránič, ale není přiřazený k žádnému chrániči.");
+    if(c.protection==="shared"&&c.groupId&&gm.has(c.groupId)&&c.phase==="3"&&gm.get(c.groupId).phase!=="3")w.push("3F okruh "+n+" je pod 1F (2pólovým) chráničem „"+(gm.get(c.groupId).name||"Chránič")+"“.");
+    if(c.protection==="rcbo"&&c.phase==="3")w.push("3F okruh "+n+" má vlastní RCBO — 4pólový RCBO neexistuje, dej ho pod sdílený chránič.");
+    if(c.phase==="3"&&p.phases==="1")w.push("3F okruh "+n+" je v 1F rozvaděči.");
+    if(!String(c.cable||"").trim())w.push("Okruh "+n+" nemá vyplněný kabel.");
+  }
+  for(const g of p.groups){
+    const cnt=p.circuits.filter(c=>c.protection==="shared"&&c.groupId===g.id).length;
+    const n="„"+(g.name||"Chránič")+"“";
+    if(!cnt)w.push("Chránič "+n+" nemá žádné okruhy.");
+    if((g.circuitCount|0)>0&&cnt>(g.circuitCount|0))w.push("Pod chráničem "+n+" je "+cnt+" okruhů, ale nastavený počet je "+g.circuitCount+" (přetížení chrániče).");
+    if(g.phase==="3"&&p.phases==="1")w.push("3F chránič "+n+" je v 1F rozvaděči.");
+  }
+  rows.forEach(r=>{const end=r.blocks.reduce((m,b)=>Math.max(m,b.startModule+b.modules),0);if(end>r.width)w.push("Lišta "+(r.index+1)+" přesahuje o "+(end-r.width)+" mod.");});
+  if(!p.mainRatedCurrent)w.push("Není vyplněný jmenovitý proud hlavního vypínače (Q01) — ve schématu zůstane prázdný.");
+  if(!String(p.mainCable||"").trim())w.push("Není vyplněný přívodní kabel.");
+  return w;
+}
+/* ===== UI stav ===== */
+const UI_KEY="rozvadec-editor-ui";
+const ui={panelId:null,tab:"circuits",search:"",printDoc:"bom",msg:null};
+try{Object.assign(ui,JSON.parse(localStorage.getItem(UI_KEY)||"{}"));}catch(e){}
+function saveUi(){try{localStorage.setItem(UI_KEY,JSON.stringify({panelId:ui.panelId,tab:ui.tab,printDoc:ui.printDoc}));}catch(e){}}
+
+/* ===== dialogy ===== */
+function closeModal(){$("#modalBg").classList.remove("open");$("#modal").innerHTML="";}
+$("#modalBg").addEventListener("mousedown",e=>{if(e.target.id==="modalBg")closeModal();});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&$("#modalBg").classList.contains("open"))closeModal();
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"")){e.preventDefault();undo();}
+});
+function fieldHtml(f,v){
+  const id="f_"+f.name;
+  let ctl;
+  if(f.type==="select")ctl=`<select id="${id}" name="${f.name}">${f.options.map(o=>`<option value="${esc(o.value)}"${String(o.value)===String(v==null?"":v)?" selected":""}>${esc(o.label)}</option>`).join("")}</select>`;
+  else if(f.type==="textarea")ctl=`<textarea id="${id}" name="${f.name}" placeholder="${esc(f.placeholder||"")}">${esc(v)}</textarea>`;
+  else ctl=`<input id="${id}" name="${f.name}" type="${f.type||"text"}" ${f.type==="number"?'step="any"':""} value="${esc(v==null?"":v)}" placeholder="${esc(f.placeholder||"")}">`;
+  return `<label class="field" data-f="${f.name}"><span>${esc(f.label)}</span>${ctl}${f.hint?`<small>${esc(f.hint)}</small>`:""}</label>`;
+}
+function readForm(root,fields){const v={};for(const f of fields){const el=root.querySelector(`[name="${f.name}"]`);if(el)v[f.name]=el.value;}return v;}
+function openForm({title,fields,values,onSubmit,onChange,layout,submitLabel}){
+  const m=$("#modal");
+  const body=layout?layout(f=>fieldHtml(fields.find(x=>x.name===f),values[f])):fields.map(f=>fieldHtml(f,values[f.name])).join("");
+  m.innerHTML=`<h2>${esc(title)}</h2><form id="dlgForm" novalidate>${body}<div class="foot"><button type="button" class="btn" id="dlgCancel">Zrušit</button><button type="submit" class="btn primary">${esc(submitLabel||"Uložit")}</button></div></form>`;
+  $("#modalBg").classList.add("open");
+  const form=$("#dlgForm");
+  $("#dlgCancel").onclick=closeModal;
+  if(onChange)form.addEventListener("change",ev=>onChange(ev.target.name,readForm(form,fields),(n,val)=>{const el=form.querySelector(`[name="${n}"]`);if(el)el.value=val;}));
+  form.onsubmit=ev=>{
+    ev.preventDefault();
+    const v=readForm(form,fields);let bad=false;
+    for(const f of fields){const l=form.querySelector(`[data-f="${f.name}"]`);const isBad=f.required&&!String(v[f.name]||"").trim();if(l)l.classList.toggle("err",isBad);bad=bad||isBad;}
+    if(bad)return;
+    closeModal();onSubmit(v);
+  };
+  const first=form.querySelector("input,select");if(first)setTimeout(()=>first.focus(),30);
+}
+function openConfirm(title,desc,onOk,okLabel){
+  const m=$("#modal");
+  m.innerHTML=`<h2>${esc(title)}</h2><p class="muted" style="margin:0 0 6px">${esc(desc)}</p><div class="foot"><button class="btn" id="cNo">Zrušit</button><button class="btn primary" style="background:var(--danger);border-color:var(--danger)" id="cYes">${esc(okLabel||"Smazat")}</button></div>`;
+  $("#modalBg").classList.add("open");
+  $("#cNo").onclick=closeModal;$("#cYes").onclick=()=>{closeModal();onOk();};
+}
+const opt=(arr,autoLabel)=>[{value:"",label:autoLabel},...arr.map(x=>({value:String(x),label:String(x)}))];
+
+/* ===== seznam rozvaděčů ===== */
+function render(){
+  saveUi();
+  if(ui.panelId&&!getPanel(ui.panelId))ui.panelId=null;
+  if(ui.panelId)renderDetail(getPanel(ui.panelId));else renderList();
+}
+function renderList(){
+  const q=ui.search.trim().toLowerCase();
+  const list=db.panels.filter(p=>!q||(p.name+" "+p.job).toLowerCase().includes(q)).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  $("#view").innerHTML=`<div class="card">
+    <div class="row" style="margin-bottom:10px"><input class="search" id="search" placeholder="Hledat rozvaděč..." value="${esc(ui.search)}"><div class="spacer"></div>
+    <button class="btn" id="btnDemo">Ukázkový rozvaděč</button><button class="btn primary" id="btnNewPanel">+ Nový rozvaděč</button></div>
+    ${list.length?`<table class="tbl"><thead><tr><th>Název</th><th>Zakázka</th><th class="r">Okruhů</th><th class="r">Moduly</th><th></th></tr></thead><tbody>
+    ${list.map(p=>`<tr class="click" data-id="${p.id}"><td><b>${esc(p.name||"bez názvu")}</b></td><td>${esc(p.job||"—")}</td><td class="r">${p.circuits.length}</td><td class="r">${computed(p).modules.used}</td>
+    <td class="r"><button class="btn ghost icon small danger" data-del="${p.id}" title="Smazat rozvaděč">🗑</button></td></tr>`).join("")}</tbody></table>`
+    :`<div class="empty">${db.panels.length?"Nic nenalezeno.":"Zatím žádné rozvaděče. Založ první tlačítkem „+ Nový rozvaděč“."}</div>`}
+  </div>`;
+  const s=$("#search");s.oninput=()=>{ui.search=s.value;const pos=s.selectionStart;renderList();const n=$("#search");n.focus();n.setSelectionRange(pos,pos);};
+  $("#btnNewPanel").onclick=()=>openForm({title:"Nový rozvaděč",fields:[{name:"name",label:"Název",required:true},{name:"job",label:"Zakázka",hint:"Nepovinné — jde přiřadit kdykoliv později."}],values:{name:"",job:""},
+    onSubmit:v=>{const p=newPanel(v.name.trim(),v.job.trim());mutate(()=>{db.panels.push(p);ui.panelId=p.id;ui.tab="circuits";});}});
+  $("#btnDemo").onclick=()=>{const p=demoPanel();mutate(()=>{db.panels.push(p);ui.panelId=p.id;ui.tab="rail";});toast("Přidán ukázkový rozvaděč.");};
+  document.querySelectorAll("tr[data-id]").forEach(tr=>tr.onclick=e=>{if(e.target.closest("[data-del]"))return;ui.panelId=tr.dataset.id;ui.tab=ui.tab||"circuits";ui.msg=null;render();window.scrollTo(0,0);});
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const p=getPanel(b.dataset.del);openConfirm("Smazat rozvaděč?","Rozvaděč „"+(p.name||"bez názvu")+"“ i všechny jeho okruhy budou smazány. (Vrátit jde přes ↶ Zpět, dokud stránku nezavřeš.)",()=>mutate(()=>{db.panels=db.panels.filter(x=>x.id!==p.id);}));});
+}
+
+/* ===== detail ===== */
+const TABS=[["circuits","Okruhy"],["groups","Chrániče"],["rail","DIN lišta"],["autoDesign","Auto-návrh"],["accessories","Příslušenství"],["summary","Souhrn"],["print","Tisk"],["settings","Nastavení"]];
+function renderDetail(p){
+  $("#view").innerHTML=`<div style="display:flex;flex-direction:column;gap:12px">
+    <div><button class="back" id="btnBack">← Zpět na rozvaděče</button></div>
+    <div class="row"><div><h2 style="margin:0;font-size:20px" id="panelTitle">${esc(p.name||"bez názvu")}</h2><div class="muted" style="font-size:12px">Návrh okruhů, DIN lišty a doporučení skříně.${p.job?" · Zakázka: "+esc(p.job):""}</div></div><div class="spacer"></div>
+    <button class="btn danger" id="btnDelPanel">🗑 Smazat rozvaděč</button></div>
+    <nav class="tabs">${TABS.map(([k,l])=>`<button class="tab${ui.tab===k?" active":""}" data-tab="${k}">${l}</button>`).join("")}</nav>
+    <div id="tabBody"></div></div>`;
+  $("#btnBack").onclick=()=>{ui.panelId=null;ui.msg=null;render();};
+  $("#btnDelPanel").onclick=()=>openConfirm("Smazat rozvaděč?","Rozvaděč „"+(p.name||"bez názvu")+"“ i všechny jeho okruhy budou smazány. (Vrátit jde přes ↶ Zpět, dokud stránku nezavřeš.)",()=>mutate(()=>{db.panels=db.panels.filter(x=>x.id!==p.id);ui.panelId=null;}));
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ui.tab=b.dataset.tab;ui.msg=null;render();});
+  const body=$("#tabBody");
+  ({circuits:tabCircuits,groups:tabGroups,rail:tabRail,autoDesign:tabAuto,accessories:tabAccessories,summary:tabSummary,print:tabPrint,settings:tabSettings}[ui.tab]||tabCircuits)(p,body);
+}
+function msgHtml(){if(!ui.msg)return"";return `<div class="alert ${ui.msg.kind||"ok"}">${esc(ui.msg.text)}</div>`;}
+
+/* --- Okruhy --- */
+function circuitFields(p){
+  return[
+    {name:"name",label:"Název",required:true},
+    {name:"kind",label:"Druh okruhu",type:"select",options:[{value:"zásuvkový",label:"Zásuvkový"},{value:"světelný",label:"Světelný"},{value:"spotřebič",label:"Spotřebič"}]},
+    {name:"phase",label:"Fáze",type:"select",options:[{value:"1",label:"1F"},{value:"3",label:"3F"}]},
+    {name:"protection",label:"Ochrana",type:"select",options:[{value:"rcbo",label:"RCBO"},{value:"shared",label:"Sdílený chránič"},{value:"bare",label:"Bez chrániče"}]},
+    {name:"groupId",label:"Sdílený chránič",type:"select",hint:"Jen pro okruhy se sdíleným chráničem.",options:[{value:"",label:"— bez skupiny —"},...p.groups.map(g=>({value:g.id,label:(g.name||"Chránič")+" ("+g.phase+"F)"}))]},
+    {name:"modules",label:"Moduly",type:"number",hint:"Při změně fáze/ochrany se předvyplní (jistič 1F = 1, RCBO 1F = 2, 3F = 3) — můžeš přepsat."},
+    {name:"cable",label:"Kabel",placeholder:"např. CYKY-J 3×2,5",hint:"Typ a průřez vyplň sám — vypíše se do schématu."},
+    {name:"ratedCurrent",label:"Jmenovitý proud jističe (A)",type:"select",hint:"Přebije dopočet podle druhu okruhu (zásuvkový 16 A, světelný 10 A, spotřebič 16 A).",options:opt(CURRENTS,"— dopočítat —")},
+    {name:"characteristic",label:"Charakteristika jističe",type:"select",options:opt(CHARS,"— dopočítat (B) —")},
+    {name:"item",label:"Přístroj (nepovinné)",placeholder:"výrobce / typ, objeví se v kusovníku"},
+    {name:"price",label:"Cena za kus v Kč (nepovinné)",type:"number"}
+  ];
+}
+const circuitLayout=fh=>fh("name")+`<div class="grid3">${fh("kind")}${fh("phase")}${fh("protection")}</div><div class="grid2">${fh("groupId")}${fh("modules")}</div>${fh("cable")}<div class="grid2">${fh("ratedCurrent")}${fh("characteristic")}</div><div class="grid2">${fh("item")}${fh("price")}</div>`;
+function cleanCircuit(v){
+  return{name:v.name.trim(),kind:v.kind,phase:v.phase,protection:v.protection,groupId:v.protection==="shared"&&v.groupId?v.groupId:null,
+    modules:Math.max(1,Math.round(num(v.modules,1))),cable:v.cable.trim(),ratedCurrent:v.ratedCurrent?+v.ratedCurrent:null,characteristic:v.characteristic||null,item:v.item.trim(),price:v.price===""?"":num(v.price,"")};
+}
+function circuitDialog(p,c){
+  const isNew=!c;
+  const values=c?{...c,groupId:c.groupId||"",ratedCurrent:c.ratedCurrent||"",characteristic:c.characteristic||""}:{name:"Nový okruh",kind:"zásuvkový",phase:"1",protection:"rcbo",groupId:"",modules:2,cable:"",ratedCurrent:"",characteristic:"",item:"",price:""};
+  openForm({title:isNew?"Přidat okruh":(c.name||"Okruh"),fields:circuitFields(p),values,layout:circuitLayout,
+    onChange:(name,v,set)=>{if(name==="phase"||name==="protection")set("modules",circuitModulesSuggest(v.phase,v.protection));if(name==="groupId"&&v.groupId)set("protection","shared");},
+    onSubmit:v=>{
+      const d=cleanCircuit(v);
+      mutate(pp=>{
+        if(isNew){const nc={id:uid(),...d};pp.circuits.push(nc);addLayoutFor(pp,"circuit",nc.id);}
+        else{const cc=pp.circuits.find(x=>x.id===c.id);const oldG=cc.groupId;Object.assign(cc,d);
+          if(cc.groupId&&cc.groupId!==oldG){const e=pp.layout.find(l=>l.refId===cc.id);if(e){pp.layout=pp.layout.filter(l=>l!==e);addLayoutFor(pp,"circuit",cc.id);}}
+          fixOverlaps(pp);}
+      });
+    }});
+}
+function tabCircuits(p,el){
+  const anyPrice=p.circuits.some(c=>c.price!==""&&c.price!=null);
+  el.innerHTML=`<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn primary" id="addC">+ Přidat okruh</button></div>
+  <div class="card" style="padding:0;overflow:auto">${p.circuits.length?`<table class="tbl"><thead><tr><th>Název</th><th>Druh</th><th class="c">Fáze</th><th>Ochrana</th><th>Jistič</th><th class="r">Moduly</th><th>Kabel</th>${anyPrice?'<th class="r">Cena</th>':""}<th></th></tr></thead><tbody>
+  ${p.circuits.map(c=>{const g=c.groupId&&p.groups.find(x=>x.id===c.groupId);return `<tr class="click" data-c="${c.id}"><td><b>${esc(c.name||"Okruh")}</b></td><td>${KIND_LABEL[c.kind]}</td><td class="c">${c.phase}F</td>
+  <td><span class="badge b-${c.protection}">${PROT_LABEL[c.protection]}</span>${c.protection==="shared"?` <span class="hint">${g?esc(g.name):"⚠ bez skupiny"}</span>`:""}</td><td>${circuitRating(c)}</td><td class="r">${c.modules}</td><td>${esc(c.cable||"—")}</td>${anyPrice?`<td class="r">${c.price!==""&&c.price!=null?money(c.price):"—"}</td>`:""}
+  <td class="r"><button class="btn ghost icon small danger" data-delc="${c.id}" title="Smazat okruh">🗑</button></td></tr>`;}).join("")}</tbody></table>`:`<div class="empty">Zatím žádné okruhy.</div>`}</div>`;
+  $("#addC").onclick=()=>circuitDialog(p,null);
+  el.querySelectorAll("tr[data-c]").forEach(tr=>tr.onclick=e=>{if(e.target.closest("[data-delc]"))return;circuitDialog(p,p.circuits.find(c=>c.id===tr.dataset.c));});
+  el.querySelectorAll("[data-delc]").forEach(b=>b.onclick=()=>{const c=p.circuits.find(x=>x.id===b.dataset.delc);openConfirm("Smazat okruh?","Okruh „"+(c.name||"Okruh")+"“ bude smazán.",()=>mutate(pp=>{pp.circuits=pp.circuits.filter(x=>x.id!==c.id);removeLayoutFor(pp,c.id);}));});
+}
+
+/* --- Chrániče --- */
+function groupFields(){
+  return[
+    {name:"name",label:"Název",required:true},
+    {name:"phase",label:"Fáze",type:"select",options:[{value:"1",label:"1F (2pólový)"},{value:"3",label:"3F (4pólový)"}]},
+    {name:"modules",label:"Moduly",type:"number"},
+    {name:"circuitCount",label:"Počet okruhů pod chráničem",type:"number",hint:"Informativní — appka na základě toho upozorní při přetížení chrániče."},
+    {name:"ratedCurrent",label:"Jmenovitý proud chrániče (A)",type:"select",hint:"Přebije dopočet ve schématu.",options:opt(CURRENTS,"— dopočítat (40 A) —")},
+    {name:"sensitivity",label:"Citlivost chrániče (A)",type:"select",options:opt(SENS,"— dopočítat (0,03 A) —")},
+    {name:"item",label:"Přístroj (nepovinné)"},
+    {name:"price",label:"Cena za kus v Kč (nepovinné)",type:"number"}
+  ];
+}
+const groupLayout=fh=>fh("name")+`<div class="grid2">${fh("phase")}${fh("modules")}</div>${fh("circuitCount")}<div class="grid2">${fh("ratedCurrent")}${fh("sensitivity")}</div><div class="grid2">${fh("item")}${fh("price")}</div>`;
+function groupDialog(p,g){
+  const isNew=!g;
+  const values=g?{...g,ratedCurrent:g.ratedCurrent||"",sensitivity:g.sensitivity||""}:{name:"Chránič",phase:"1",modules:2,circuitCount:0,ratedCurrent:"",sensitivity:"",item:"",price:""};
+  openForm({title:isNew?"Přidat sdílený chránič":(g.name||"Chránič"),fields:groupFields(),values,layout:groupLayout,
+    onChange:(name,v,set)=>{if(name==="phase")set("modules",v.phase==="3"?4:2);},
+    onSubmit:v=>{
+      const d={name:v.name.trim(),phase:v.phase,modules:Math.max(1,Math.round(num(v.modules,2))),circuitCount:Math.max(0,Math.round(num(v.circuitCount,0))),ratedCurrent:v.ratedCurrent?+v.ratedCurrent:null,sensitivity:v.sensitivity||null,item:v.item.trim(),price:v.price===""?"":num(v.price,"")};
+      mutate(pp=>{if(isNew){const ng={id:uid(),...d};pp.groups.push(ng);addLayoutFor(pp,"group",ng.id);}else{Object.assign(pp.groups.find(x=>x.id===g.id),d);fixOverlaps(pp);}});
+    }});
+}
+function tabGroups(p,el){
+  const anyPrice=p.groups.some(g=>g.price!==""&&g.price!=null);
+  el.innerHTML=`<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn primary" id="addG">+ Přidat sdílený chránič</button></div>
+  <div class="card" style="padding:0;overflow:auto">${p.groups.length?`<table class="tbl"><thead><tr><th>Název</th><th class="c">Fáze</th><th>Parametry</th><th class="r">Moduly</th><th class="r">Okruhů</th>${anyPrice?'<th class="r">Cena</th>':""}<th></th></tr></thead><tbody>
+  ${p.groups.map(g=>{const cnt=p.circuits.filter(c=>c.protection==="shared"&&c.groupId===g.id).length;return `<tr class="click" data-g="${g.id}"><td><b>${esc(g.name||"Chránič")}</b></td><td class="c">${g.phase}F</td><td>${groupRating(g)}</td><td class="r">${g.modules}</td>
+  <td class="r">${cnt}${g.circuitCount?` / ${g.circuitCount}`:""}</td>${anyPrice?`<td class="r">${g.price!==""&&g.price!=null?money(g.price):"—"}</td>`:""}<td class="r"><button class="btn ghost icon small danger" data-delg="${g.id}" title="Smazat chránič">🗑</button></td></tr>`;}).join("")}</tbody></table>`:`<div class="empty">Zatím žádné sdílené chrániče.</div>`}</div>`;
+  $("#addG").onclick=()=>groupDialog(p,null);
+  el.querySelectorAll("tr[data-g]").forEach(tr=>tr.onclick=e=>{if(e.target.closest("[data-delg]"))return;groupDialog(p,p.groups.find(g=>g.id===tr.dataset.g));});
+  el.querySelectorAll("[data-delg]").forEach(b=>b.onclick=()=>{const g=p.groups.find(x=>x.id===b.dataset.delg);openConfirm("Smazat sdílený chránič?","Chránič „"+(g.name||"Chránič")+"“ bude smazán, napojené okruhy ztratí ochranu (přepnou se na „bez chrániče“).",()=>mutate(pp=>{pp.groups=pp.groups.filter(x=>x.id!==g.id);pp.circuits.forEach(c=>{if(c.groupId===g.id){c.groupId=null;c.protection="bare";}});removeLayoutFor(pp,g.id);}));});
+}
+
+/* --- Příslušenství --- */
+function accDialog(p,a){
+  const isNew=!a;
+  openForm({title:isNew?"Přidat položku":"Upravit příslušenství",fields:[{name:"name",label:"Položka",required:true,placeholder:"např. Svorkovnice N/PE, lišta, popisky"},{name:"qty",label:"Množství",type:"number"},{name:"price",label:"Cena za kus v Kč (nepovinné)",type:"number"}],
+    values:a?{...a}:{name:"",qty:1,price:""},
+    onSubmit:v=>{const d={name:v.name.trim(),qty:Math.max(0,num(v.qty,1)),price:v.price===""?"":num(v.price,"")};mutate(pp=>{if(isNew)pp.accessories.push({id:uid(),...d});else Object.assign(pp.accessories.find(x=>x.id===a.id),d);});}});
+}
+function tabAccessories(p,el){
+  const anyPrice=p.accessories.some(a=>a.price!==""&&a.price!=null);
+  el.innerHTML=`<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn primary" id="addA">+ Přidat položku</button></div>
+  <div class="card" style="padding:0;overflow:auto">${p.accessories.length?`<table class="tbl"><thead><tr><th>Položka</th><th class="r">Množství</th>${anyPrice?'<th class="r">Cena/ks</th><th class="r">Celkem</th>':""}<th></th></tr></thead><tbody>
+  ${p.accessories.map(a=>`<tr class="click" data-a="${a.id}"><td>${esc(a.name||"Příslušenství")}</td><td class="r">${fmtNum(a.qty)}</td>${anyPrice?`<td class="r">${a.price!==""?money(a.price):"—"}</td><td class="r">${a.price!==""?money(num(a.price)*num(a.qty)):"—"}</td>`:""}
+  <td class="r"><button class="btn ghost icon small danger" data-dela="${a.id}">🗑</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Žádné doplňkové příslušenství.</div>`}</div>
+  <p class="hint" style="margin-top:8px">Ceník Auctusu tu není — ceny vyplň jen pokud je chceš mít v kusovníku.</p>`;
+  $("#addA").onclick=()=>accDialog(p,null);
+  el.querySelectorAll("tr[data-a]").forEach(tr=>tr.onclick=e=>{if(e.target.closest("[data-dela]"))return;accDialog(p,p.accessories.find(a=>a.id===tr.dataset.a));});
+  el.querySelectorAll("[data-dela]").forEach(b=>b.onclick=()=>openConfirm("Smazat příslušenství?","Položka bude smazána.",()=>mutate(pp=>{pp.accessories=pp.accessories.filter(x=>x.id!==b.dataset.dela);})));
+}
+
+/* --- Auto-návrh --- */
+const APPLIANCES=[["pracka","Pračka","1"],["susicka","Sušička","1"],["trouba","Trouba (vestavná)","1"],["mikrovlnka","Mikrovlnná trouba","1"],["lednice","Lednice","1"],["myacka","Myčka","1"],["varna-3f","Varná deska / indukce (3F)","3"],["varna-1f","Varná deska / indukce (1F)","1"]];
+const WALLBOXES=[["wallbox-74","Wallbox 7,4 kW (1F, 32A)","1",32],["wallbox-11","Wallbox 11 kW (3F, 16A)","3",16],["wallbox-22","Wallbox 22 kW (3F, 32A)","3",32]];
+function nextName(list,prefix){let n=1;const names=new Set(list.map(x=>x.name));while(names.has(prefix+" "+n))n++;return prefix+" "+n;}
+function autoDesign(p,o){
+  const mk=(name,kind,phase,protection,groupId)=>({id:uid(),name,kind,phase,protection,groupId,modules:circuitModulesSuggest(phase,protection),cable:"",ratedCurrent:null,characteristic:null,item:"",price:""});
+  const mkG=(phase,count)=>{const g={id:uid(),name:nextName(p.groups,phase==="3"&&p.phases!=="3"?"Chránič 3F":"Chránič"),phase,modules:phase==="3"?4:2,circuitCount:count,ratedCurrent:null,sensitivity:null,item:"",price:""};p.groups.push(g);return g;};
+  const lights=[],sockets=[],three=[];
+  for(let i=0;i<o.lights;i++){const c=mk(nextName(p.circuits.concat(lights),"Světla"),"světelný","1","rcbo",null);lights.push(c);}
+  for(let i=0;i<o.sockets;i++){const c=mk(nextName(p.circuits.concat(sockets),"Zásuvky"),"zásuvkový","1","rcbo",null);sockets.push(c);}
+  for(let i=0;i<o.phase3;i++){const c=mk(nextName(p.circuits.concat(three),"3F okruh"),"zásuvkový","3","shared",null);three.push(c);}
+  const maxPer=Math.max(1,o.maxPer|0);
+  if(o.strategy==="shared"){
+    const mixed=[];for(let i=0;i<Math.max(lights.length,sockets.length);i++){if(lights[i])mixed.push(lights[i]);if(sockets[i])mixed.push(sockets[i]);}
+    const G=Math.ceil(mixed.length/maxPer);const gs=[];
+    for(let i=0;i<G;i++)gs.push(mkG(p.phases,0));
+    mixed.forEach((c,i)=>{const g=gs[i%G];c.protection="shared";c.groupId=g.id;c.modules=1;g.circuitCount++;});
+  }
+  if(three.length){
+    const G=Math.ceil(three.length/maxPer);const gs=[];for(let i=0;i<G;i++)gs.push(mkG("3",0));
+    three.forEach((c,i)=>{const g=gs[i%G];c.groupId=g.id;c.modules=3;g.circuitCount++;});
+  }
+  p.circuits.push(...lights,...sockets,...three);
+  for(const g of p.groups)if(!p.layout.some(e=>e.refId===g.id))p.layout.push({id:uid(),kind:"group",refId:g.id,row:0,startModule:999,modules:0});
+  for(const c of p.circuits)if(!p.layout.some(e=>e.refId===c.id))p.layout.push({id:uid(),kind:"circuit",refId:c.id,row:0,startModule:999,modules:0});
+  arrange(p);
+}
+function addPreset(p,label,phase,current){
+  const name=label.replace(/\s*\(.*\)$/,"");
+  const names=new Set(p.circuits.map(x=>x.name));let nm=name,i=2;while(names.has(nm))nm=name+" "+(i++);
+  const c={id:uid(),name:nm,kind:"spotřebič",phase,protection:phase==="3"?"shared":"rcbo",groupId:null,modules:circuitModulesSuggest(phase,phase==="3"?"shared":"rcbo"),cable:"",ratedCurrent:current||null,characteristic:null,item:"",price:""};
+  if(phase==="3"){const g={id:uid(),name:"Chránič – "+c.name,phase:"3",modules:4,circuitCount:1,ratedCurrent:null,sensitivity:null,item:"",price:""};p.groups.push(g);c.groupId=g.id;addLayoutFor(p,"group",g.id);}
+  p.circuits.push(c);addLayoutFor(p,"circuit",c.id);
+  return c;
+}
+function tabAuto(p,el){
+  el.innerHTML=`${msgHtml()}<div class="card"><h3>Auto-návrh okruhů</h3><p class="muted" style="margin:0 0 12px">Appka podle zadaných počtů vytvoří okruhy a (podle strategie) i sdílené chrániče a rozmístí je na DIN lištu. Kabely a ceny se nevyplňují — doplň je na záložce Okruhy.</p>
+  <div class="grid3">${fieldHtml({name:"sockets",label:"Zásuvkové okruhy 1F (ks)",type:"number"},0)}${fieldHtml({name:"lights",label:"Světelné okruhy 1F (ks)",type:"number"},0)}${fieldHtml({name:"phase3",label:"3F okruhy (ks)",type:"number"},0)}</div>
+  <div class="grid2">${fieldHtml({name:"strategy",label:"Strategie ochrany",type:"select",options:[{value:"shared",label:"Sdílený chránič"},{value:"own",label:"Vlastní RCBO na okruh"}],hint:"Sdílený chránič = levnější a kompaktnější, ale při vybavení spadnou všechny okruhy pod ním najednou. 3F okruhy mají sdílený chránič vždy (žádný 4pólový RCBO neexistuje)."},"shared")}
+  ${fieldHtml({name:"maxPer",label:"Max. okruhů pod jedním chráničem",type:"number",hint:"Podle toho se okruhy rozdělí na víc chráničů (vlastní volba, ne norma)."},6)}</div>
+  <button class="btn primary" id="btnGen">Vygenerovat okruhy</button></div>
+  <div class="card"><h3>Rychlé přidání spotřebičů</h3><div class="row">${APPLIANCES.map(a=>`<button class="btn" data-pre="${a[0]}">${esc(a[1])}</button>`).join("")}</div>
+  <p class="hint" style="margin:8px 0 0">1F spotřebič dostane vlastní RCBO, 3F spotřebič vlastní 4pólový chránič. Proud se dopočítá (16 A) — u atypického spotřebiče ho přepiš na záložce Okruhy.</p></div>
+  <div class="card"><h3>Rychlé přidání wallboxu</h3><div class="row">${WALLBOXES.map(a=>`<button class="btn" data-wb="${a[0]}">${esc(a[1])}</button>`).join("")}</div></div>`;
+  $("#btnGen").onclick=()=>{
+    const g=n=>Math.max(0,Math.round(num(el.querySelector(`[name="${n}"]`).value,0)));
+    const o={sockets:g("sockets"),lights:g("lights"),phase3:g("phase3"),maxPer:g("maxPer")||6,strategy:el.querySelector('[name="strategy"]').value};
+    if(!o.sockets&&!o.lights&&!o.phase3){ui.msg={kind:"err",text:"Zadej aspoň jeden okruh."};render();return;}
+    mutate(pp=>{autoDesign(pp,o);ui.msg={kind:"ok",text:`Hotovo — rozvaděč má ${pp.circuits.length} okruhů a ${pp.groups.length} chráničů, přístroje jsou rozmístěné na DIN liště.`};});
+  };
+  el.querySelectorAll("[data-pre]").forEach(b=>b.onclick=()=>{const a=APPLIANCES.find(x=>x[0]===b.dataset.pre);mutate(pp=>{const c=addPreset(pp,a[1],a[2],null);ui.msg={kind:"ok",text:`Přidán okruh „${c.name}“ — najdeš ho na záložce Okruhy a na DIN liště.`};});});
+  el.querySelectorAll("[data-wb]").forEach(b=>b.onclick=()=>{const a=WALLBOXES.find(x=>x[0]===b.dataset.wb);mutate(pp=>{const c=addPreset(pp,a[1],a[2],a[3]);ui.msg={kind:"ok",text:`Přidán okruh „${c.name}“ — najdeš ho na záložce Okruhy a na DIN liště.`};});});
+}
+
+/* --- Souhrn --- */
+function tabSummary(p,el){
+  const k=computed(p);const rows=k.rows;
+  el.innerHTML=`<div class="card"><h3>Souhrn</h3><dl class="sum">
+   <div><dt>Zakázka</dt><dd>${esc(p.job||"— bez zakázky —")}</dd></div>
+   <div><dt>Obsazené moduly</dt><dd>${k.modules.used}</dd></div>
+   <div><dt>S rezervou (${fmtNum(num(p.reserveMargin))} %)</dt><dd>${k.modules.withReserve}</dd></div>
+   <div><dt>Doporučená skříň</dt><dd>${p.enclosureName?esc(p.enclosureName)+" · ":""}min. ${k.modules.withReserve} modulů<div class="hint" style="font-weight:400">Katalog skříní tu není — vyber skříň s aspoň ${k.modules.withReserve} moduly. Aktuálně ${rows.length} ${rows.length===1?"lišta":rows.length<5?"lišty":"lišt"}, celkem ${k.modules.railCap} modulů na lištách.</div></dd></div>
+   ${k.hasPrices?`<div><dt>Cena materiálu (vč. skříně)</dt><dd>${money(k.material)}<div class="hint" style="font-weight:400">Jen z cen, které jsi zadal.</div></dd></div>`:""}
+  </dl><p class="hint" style="margin-top:12px">Toto je jen orientační přehled — tepelné dimenzování rozvaděče (ČSN EN 61439) u větších/komerčních rozvaděčů ověř samostatně.</p></div>
+  <div class="card"><h3>⚠ Kontrola úplnosti</h3>${k.warnings.length?`<ul class="warn">${k.warnings.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:`<p class="muted" style="margin:0">Žádná upozornění.</p>`}</div>`;
+}
+
+/* --- Nastavení --- */
+function settingsFields(){
+  const side=[{value:"top",label:"Shora"},{value:"bottom",label:"Zdola"}];
+  return[
+    {name:"name",label:"Název"},
+    {name:"job",label:"Zakázka",hint:"Nepovinné — volný text."},
+    {name:"phases",label:"Fáze rozvaděče",type:"select",options:[{value:"1",label:"1F"},{value:"3",label:"3F"}]},
+    {name:"reserveMargin",label:"Rezerva (%)",type:"number",hint:"Kolik % volné kapacity navíc appka přidá k doporučené skříni."},
+    {name:"mainModules",label:"Hlavní jistič / HDO (moduly)",type:"number"},
+    {name:"mainItem",label:"Hlavní jistič / HDO — položka (nepovinné)"},
+    {name:"mainRatedCurrent",label:"Jmenovitý proud hlavního vypínače (A)",type:"select",hint:"Vypíše se ve schématu u Q01. Bez vyplnění zůstane místo prázdné.",options:opt(CURRENTS,"— nevyplněno —")},
+    {name:"mainCable",label:"Přívodní kabel",hint:"Typ a průřez, jak se vypíše do schématu.",placeholder:"např. CYKY-J 5×10"},
+    {name:"mainPrice",label:"Hlavní jistič — cena v Kč (nepovinné)",type:"number"},
+    {name:"spdModules",label:"Přepěťová ochrana (moduly)",type:"number"},
+    {name:"spdItem",label:"Přepěťová ochrana — položka (nepovinné)"},
+    {name:"spdPrice",label:"Přepěťová ochrana — cena v Kč (nepovinné)",type:"number"},
+    {name:"enclosureName",label:"Skříň rozvaděče (nepovinné)",hint:"Prázdné = v souhrnu jen doporučený počet modulů. Vypíše se do schématu jako „rozvaděč typ“."},
+    {name:"enclosurePrice",label:"Skříň — cena v Kč (nepovinné)",type:"number"},
+    {name:"otherModules",label:"Ostatní moduly",type:"number",hint:"Rezervované moduly bez konkrétní položky."},
+    {name:"feedSide",label:"Hlavní přívod",type:"select",options:side},
+    {name:"outSide",label:"Vývody okruhů",type:"select",options:side},
+    {name:"mountType",label:"Typ montáže",type:"select",options:[{value:"nástěnný",label:"Nástěnný"},{value:"zapuštěný",label:"Zapuštěný"}]},
+    {name:"standard",label:"Norma",type:"select",hint:"Řídí, co se na štítek vypíše.",options:[{value:"61439-3",label:"ČSN EN 61439-3 — rozvodnice pro laiky"},{value:"61439-2",label:"ČSN EN 61439-2 — výkonový rozvaděč"}]},
+    {name:"serialNumber",label:"Výrobní číslo",hint:"Píšeš si ho sám, appka ho negeneruje."},
+    {name:"productionDate",label:"Datum výroby",type:"date",hint:"Kdy rozvaděč vznikl, ne kdy vznikl záznam."},
+    {name:"ratedCurrent",label:"Jmenovitý proud In",placeholder:"40 A"},
+    {name:"ipRating",label:"Krytí IP",placeholder:"IP40"},
+    {name:"ikRating",label:"Krytí IK",placeholder:"IK08",hint:"Na štítek jen u ČSN EN 61439-2."},
+    {name:"shortCircuitCurrent",label:"Zkratová odolnost Icc",placeholder:"6 kA",hint:"Na štítek jen u ČSN EN 61439-2."}
+  ];
+}
+const NUMERIC_SETTINGS=new Set(["reserveMargin","mainModules","spdModules","otherModules"]);
+function tabSettings(p,el){
+  const F=settingsFields();const fh=n=>fieldHtml(F.find(f=>f.name===n),p[n]);
+  const c=db.company;
+  el.innerHTML=`<div class="card"><p class="hint" style="margin:0 0 10px">Změny se ukládají hned (do prohlížeče a případně do zvolené složky).</p>
+  ${fh("name")}${fh("job")}
+  <div class="grid2">${fh("phases")}${fh("reserveMargin")}</div>
+  <div class="grid2">${fh("mainModules")}${fh("mainItem")}</div>
+  <div class="grid2">${fh("mainRatedCurrent")}${fh("mainCable")}</div>
+  <div class="grid2">${fh("mainPrice")}<div></div></div>
+  <div class="grid3">${fh("spdModules")}${fh("spdItem")}${fh("spdPrice")}</div>
+  <div class="grid2">${fh("enclosureName")}${fh("enclosurePrice")}</div>
+  ${fh("otherModules")}
+  <div class="grid3">${fh("feedSide")}${fh("outSide")}${fh("mountType")}</div>
+  <h4>Výrobní štítek</h4><p class="hint" style="margin:0 0 8px">Údaje na štítek podle ČSN EN 61439. Co nevyplníš, na štítku není.</p>
+  <div class="grid2">${fh("standard")}${fh("serialNumber")}${fh("productionDate")}${fh("ratedCurrent")}${fh("ipRating")}${fh("ikRating")}${fh("shortCircuitCurrent")}</div></div>
+  <div class="card" id="companyCard"><h3>Údaje firmy na štítek</h3><p class="hint" style="margin:0 0 8px">Společné pro všechny rozvaděče.</p>
+  <div class="grid2">${fieldHtml({name:"c_name",label:"Výrobce (název firmy)"},c.name)}${fieldHtml({name:"c_ico",label:"IČO"},c.ico)}${fieldHtml({name:"c_address",label:"Adresa"},c.address)}${fieldHtml({name:"c_phone",label:"Telefon"},c.phone)}</div>
+  <div class="row"><button class="btn" id="btnLogo">${c.logo?"Změnit logo":"Nahrát logo"}</button>${c.logo?`<img src="${c.logo}" style="height:32px;width:32px;object-fit:contain;border:1px solid var(--border);border-radius:4px"><button class="btn small danger" id="btnLogoDel">Odebrat logo</button>`:""}<input type="file" id="logoFile" accept="image/*" hidden></div></div>`;
+  el.querySelectorAll(".card:first-child [name]").forEach(inp=>inp.addEventListener("change",()=>{
+    const n=inp.name;let v=inp.value;
+    if(NUMERIC_SETTINGS.has(n))v=Math.max(0,Math.round(num(v,0)));
+    if(n==="mainPrice"||n==="spdPrice"||n==="enclosurePrice")v=v===""?"":num(v,"");
+    if(n==="name"&&!String(v).trim()){inp.value=p.name;return;}
+    mutate(pp=>{
+      const oldFeed=feedRow(pp);
+      pp[n]=v;
+      if(n==="feedSide"){/* pevné bloky se přestěhují na jinou lištu -> uvolni místo */fixOverlaps(pp);}
+      if(NUMERIC_SETTINGS.has(n)||n==="feedSide")fixOverlaps(pp);
+      void oldFeed;
+    },{noRender:true});
+    if(n==="name")$("#panelTitle").textContent=v;
+  }));
+  el.querySelectorAll("#companyCard [name]").forEach(inp=>inp.addEventListener("change",()=>{mutate(()=>{db.company[inp.name.slice(2)]=inp.value;},{noRender:true});}));
+  $("#btnLogo").onclick=()=>$("#logoFile").click();
+  $("#logoFile").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const s=Math.min(1,200/Math.max(img.width,img.height));const cv=document.createElement("canvas");cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);mutate(()=>{db.company.logo=cv.toDataURL("image/png");});};img.src=r.result;};r.readAsDataURL(f);};
+  const del=$("#btnLogoDel");if(del)del.onclick=()=>mutate(()=>{db.company.logo="";});
+}
+/* ===== DIN lišta ===== */
+const PX=30;
+function removeRowReason(count,occupied){return occupied?"Nejdřív lištu vykliď.":count<=1?"Poslední lišta se odebrat nedá.":null;}
+function blockHtml(b){
+  const w=PX*Math.max(1,b.modules);
+  const st=`left:${PX*b.startModule}px;width:${w}px`;
+  if(b.kind==="gap")return `<div class="blk c-gap drag" data-entry="${b.entryId}" style="${st}" title="Mezera"><input type="number" min="1" value="${b.modules}" data-gapm="${b.entryId}" title="Šířka mezery (moduly)"><button data-gapdel="${b.entryId}" title="Odstranit mezeru">✕</button></div>`;
+  const title=esc(b.label+(b.sub?" — "+b.sub:"")+(b.rating?" — "+b.rating:""));
+  const inner=b.modules<3?`<span class="v">${esc(b.label)}</span>`:`<span class="h"><b>${esc(b.label)}</b>${b.rating?`<i>${esc(b.rating)}</i>`:""}${b.sub?`<i>${esc(b.sub)}</i>`:""}</span>`;
+  return `<div class="blk ${b.cls} ${b.fixed?"fixed":"drag"}" ${b.fixed?"":`data-entry="${b.entryId}"`} style="${st}" title="${title}">${inner}</div>`;
+}
+function tabRail(p,el){
+  const rows=railRows(p);
+  const anyOver=rows.some(r=>r.blocks.reduce((s,b)=>s+b.modules,0)>r.width);
+  el.innerHTML=`<div class="card"><div class="row" style="margin-bottom:8px"><h3 style="margin:0">DIN lišta</h3><div class="spacer"></div>
+   <button class="btn${anyOver?" primary":""}" id="btnArrange">⇆ Rozmístit automaticky</button><button class="btn" id="btnGap">+ Přidat mezeru</button><button class="btn" id="btnRow">+ Přidat lištu</button></div>
+   <p class="hint" style="margin:0 0 12px">Přístroj můžeš přetáhnout kamkoliv na lištu i do jiné řady a nechat vedle něj volné místo — za sebe se neskládají. Okruh přesunutý za chránič se pod něj rovnou přepojí. Okruh s vlastním RCBO nebo bez ochrany pod chránič přivěsíš puštěním na jeho oranžový pruh pod lištou. Kliknutím na přístroj ho upravíš. 1M = 17,5 mm.</p>
+   <div class="railwrap"><div class="railrows">${rows.map(r=>{
+     const used=r.blocks.reduce((s,b)=>s+b.modules,0),end=r.blocks.reduce((m,b)=>Math.max(m,b.startModule+b.modules),0),over=end>r.width;
+     const reason=removeRowReason(rows.length,r.blocks.length>0);
+     const spans=groupSpans(r.blocks,p);
+     return `<div><div class="railrow"><div class="railside"><span class="lbl">Lišta ${r.index+1}</span><input type="number" min="4" value="${r.width}" data-roww="${r.index}" title="Šířka lišty (moduly)"><button class="btn ghost icon small" data-rowdel="${r.index}" ${reason?"disabled":""} title="${esc(reason||"Odebrat lištu")}">🗑</button></div>
+     <div class="rail${over?" over":""}" data-row="${r.index}" style="min-width:${PX*Math.max(r.width,end)+16}px"><div class="grid" style="width:${PX*r.width}px"></div>
+     <div class="blocks">${r.blocks.map(blockHtml).join("")}</div>
+     ${spans.length?`<div class="links">${spans.map(s=>`<div class="glink" data-glink="${s.groupId}" data-row="${r.index}" style="left:${PX*s.startModule}px;width:${PX*s.modules}px" title="${esc(s.label)}">${esc(s.label)}</div>`).join("")}</div>`:""}
+     </div></div><div class="railinfo${over?" over":""}">${used} / ${r.width} modulů · ${fmtNum(+(r.width*MODULE_MM).toFixed(1))} mm${over?` · přesahuje lištu o ${end-r.width}`:""}</div></div>`;}).join("")}</div></div>
+   <div class="legend"><span><i class="c-rcbo"></i>Vlastní RCBO</span><span><i class="c-shared"></i>Pod sdíleným chráničem</span><span><i class="c-bare"></i>Bez chrániče</span><span><i class="c-group"></i>Sdílený chránič</span><span><i class="c-fixed"></i>Hlavní jistič / přepěťovka</span></div></div>`;
+  $("#btnArrange").onclick=()=>mutate(pp=>arrange(pp));
+  $("#btnGap").onclick=()=>mutate(pp=>{const e={id:uid(),kind:"gap",refId:null,row:0,startModule:0,modules:4};pp.layout.push(e);placeEntry(pp,e);});
+  $("#btnRow").onclick=()=>mutate(pp=>{pp.rowWidths.push(pp.rowWidths[pp.rowWidths.length-1]||24);});
+  el.querySelectorAll("[data-roww]").forEach(i=>i.onchange=()=>{const idx=+i.dataset.roww;const w=Math.max(4,Math.round(num(i.value,24)));mutate(pp=>{while(pp.rowWidths.length<=idx)pp.rowWidths.push(pp.rowWidths[pp.rowWidths.length-1]||24);pp.rowWidths[idx]=w;});});
+  el.querySelectorAll("[data-rowdel]").forEach(b=>b.onclick=()=>{const idx=+b.dataset.rowdel;mutate(pp=>{pp.layout.forEach(e=>{if(e.row>idx)e.row--;});pp.rowWidths=pp.rowWidths.filter((_,i)=>i!==idx);if(!pp.rowWidths.length)pp.rowWidths=[24];});});
+  el.querySelectorAll("[data-gapm]").forEach(i=>{i.onpointerdown=e=>e.stopPropagation();i.onchange=()=>{const v=Math.max(1,Math.round(num(i.value,1)));mutate(pp=>{const e=pp.layout.find(x=>x.id===i.dataset.gapm);if(e){e.modules=v;fixOverlaps(pp);}});};});
+  el.querySelectorAll("[data-gapdel]").forEach(b=>{b.onpointerdown=e=>e.stopPropagation();b.onclick=()=>mutate(pp=>{pp.layout=pp.layout.filter(x=>x.id!==b.dataset.gapdel);});});
+  el.querySelectorAll(".blk.drag").forEach(b=>b.addEventListener("pointerdown",ev=>startDrag(ev,p,b)));
+}
+function relocateToGroup(p,entry,groupId){
+  const ids=new Set([groupId,...p.circuits.filter(x=>x.protection==="shared"&&x.groupId===groupId&&x.id!==entry.refId).map(x=>x.id)]);
+  const mine=p.layout.filter(l=>ids.has(l.refId)&&l!==entry);
+  if(!mine.length)return;
+  const g=p.layout.find(l=>l.refId===groupId)||mine[0];
+  const row=g.row;const end=Math.max(...mine.filter(l=>l.row===row).map(l=>l.startModule+entryModules(p,l)));
+  const size=entryModules(p,entry);
+  const free=!rowOcc(p,row,entry.id).some(o=>end<o.to&&end+size>o.from)&&end+size<=rowWidth(p,row);
+  if(free){entry.row=row;entry.startModule=end;}
+}
+function startDrag(ev,p,el){
+  if(ev.button!==0)return;
+  const entryId=el.dataset.entry;const sx=ev.clientX,sy=ev.clientY;const r0=el.getBoundingClientRect();
+  let ghost=null,over=null;
+  const clearOver=()=>{document.querySelectorAll(".rail.drop,.glink.drop").forEach(x=>x.classList.remove("drop"));};
+  const findTarget=(x,y)=>{const t=document.elementFromPoint(x,y);if(!t)return null;const gl=t.closest(".glink");if(gl)return gl;return t.closest(".rail");};
+  const move=e=>{
+    const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(!ghost){if(Math.hypot(dx,dy)<5)return;ghost=el.cloneNode(true);ghost.classList.add("ghostblk");ghost.style.left=r0.left+"px";ghost.style.top=r0.top+"px";ghost.style.width=r0.width+"px";ghost.style.height=r0.height+"px";document.body.appendChild(ghost);el.classList.add("dragging");}
+    ghost.style.transform=`translate(${dx}px,${dy}px)`;
+    clearOver();over=findTarget(e.clientX,e.clientY);if(over)over.classList.add("drop");
+  };
+  const up=e=>{
+    document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",up);
+    clearOver();
+    if(!ghost){onBlockClick(p,entryId);return;}
+    ghost.remove();el.classList.remove("dragging");
+    dropEntry(p,entryId,over,e.clientX-sx);
+  };
+  document.addEventListener("pointermove",move);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up);
+  ev.preventDefault();
+}
+function onBlockClick(p,entryId){
+  const e=p.layout.find(x=>x.id===entryId);if(!e)return;
+  if(e.kind==="circuit")circuitDialog(p,p.circuits.find(c=>c.id===e.refId));
+  else if(e.kind==="group")groupDialog(p,p.groups.find(g=>g.id===e.refId));
+}
+/* obdoba onDragEnd z Auctusu */
+function dropEntry(p,entryId,target,dx){
+  const h=p.layout.find(x=>x.id===entryId);if(!h)return;
+  if(target&&target.classList.contains("glink")){
+    const gid=target.dataset.glink;
+    if(h.kind==="circuit"&&gid)mutate(pp=>{const e=pp.layout.find(x=>x.id===entryId);const c=pp.circuits.find(x=>x.id===e.refId);if(!c)return;
+      const wasRcbo=c.protection==="rcbo";c.protection="shared";c.groupId=gid;if(wasRcbo&&c.phase==="1"&&c.modules===2)c.modules=1;
+      relocateToGroup(pp,e,gid);fixOverlaps(pp);toast("Okruh „"+c.name+"“ přepojen pod chránič.");});
+    return;
+  }
+  const g=target&&target.classList.contains("rail")?+target.dataset.row:h.row;
+  const max=rowWidth(p,g);const size=entryModules(p,h);
+  const N=Math.round(h.startModule+dx/PX);
+  const k=g===feedRow(p)?fixedSum(p):0;
+  const w=findFree(rowOcc(p,g,h.id),N,size,k,max);
+  if(w===null){toast("Na tuhle lištu se přístroj nevejde.");return;}
+  if(w===h.startModule&&g===h.row)return;
+  mutate(pp=>{
+    const e=pp.layout.find(x=>x.id===entryId);e.row=g;e.startModule=w;
+    if(e.kind==="circuit"){
+      const c=pp.circuits.find(x=>x.id===e.refId);
+      if(c&&c.protection==="shared"){
+        let s=null;for(const n of pp.layout)if(n.kind==="group"&&n.row===g&&n.startModule<=w&&(!s||n.startModule>s.startModule))s=n;
+        if(s&&s.refId!==c.groupId){c.groupId=s.refId;toast("Okruh „"+c.name+"“ přepojen pod chránič „"+((pp.groups.find(x=>x.id===s.refId)||{}).name||"")+"“.");}
+      }
+    }
+  });
+}
+/* ===== tiskové dokumenty jako SVG stránky (mm) ===== */
+const FONT="Arial, Helvetica, sans-serif";
+function svgPage(w,h,inner){return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}"><rect x="0" y="0" width="${w}" height="${h}" fill="#fff"/>${inner}</svg>`;}
+function T(x,y,size,text,extra){extra=extra||"";return `<text x="${+x.toFixed(2)}" y="${+y.toFixed(2)}" font-size="${size}" font-family="${FONT}"${/\bfill=/.test(extra)?"":' fill="#111"'}${extra?" "+extra:""}>${esc(text)}</text>`;}
+const charW=size=>size*0.52;
+function fit(text,width,size){text=String(text||"");const n=Math.floor(width/charW(size));if(n<=0)return"";return text.length<=n?text:text.slice(0,Math.max(0,n-1)).trimEnd()+"…";}
+function wrap(text,width,size,maxLines){
+  const n=Math.max(1,Math.floor(width/charW(size)));const words=String(text||"").split(/\s+/).filter(Boolean);const lines=[];let cur="";
+  for(let w of words){while(w.length>n){if(cur){lines.push(cur);cur="";}lines.push(w.slice(0,n));w=w.slice(n);}const t=cur?cur+" "+w:w;if(t.length>n){lines.push(cur);cur=w;}else cur=t;}
+  if(cur)lines.push(cur);
+  if(maxLines&&lines.length>maxLines){const l=lines.slice(0,maxLines);l[maxLines-1]=fit(l[maxLines-1]+"…………",width,size).replace(/…+$/,"…");return l;}
+  return lines;
+}
+/* --- Kusovník (obdoba eV) --- */
+function bomRows(p){
+  const r=[];const P=v=>(v===""||v==null)?null:num(v,null);
+  if(p.mainModules>0)r.push({name:"Hlavní jistič / HDO",note:[p.mainItem,p.mainRatedCurrent?("In "+p.mainRatedCurrent+" A"):""].filter(Boolean).join(" · "),qty:1,price:P(p.mainPrice)});
+  if(p.spdModules>0)r.push({name:"Přepěťová ochrana",note:p.spdItem||"",qty:1,price:P(p.spdPrice)});
+  for(const c of p.circuits)r.push({name:"Okruh: "+(c.name||"Okruh")+" ("+(KIND_LABEL[c.kind]||c.kind)+", "+c.phase+"F, "+PROT_LABEL[c.protection]+")",note:[c.item,circuitRating(c),c.cable].filter(Boolean).join(" · "),qty:1,price:P(c.price)});
+  for(const g of p.groups)r.push({name:"Sdílený chránič: "+(g.name||"Chránič")+" ("+g.phase+"F)",note:[g.item,groupRating(g)].filter(Boolean).join(" · "),qty:1,price:P(g.price)});
+  for(const a of p.accessories)r.push({name:a.name||"Příslušenství",note:"",qty:num(a.qty,0),price:P(a.price)});
+  if(p.enclosureName||P(p.enclosurePrice)!=null)r.push({name:"Skříň: "+(p.enclosureName||"rozvaděče"),note:"",qty:1,price:P(p.enclosurePrice)});
+  return r;
+}
+function docBom(p){
+  const W=210,H=297,M=15,k=computed(p),rows=bomRows(p),priced=k.hasPrices;
+  const cols=priced?[{x:M,w:104,l:"Položka"},{x:M+106,w:20,l:"Množství",a:"end"},{x:M+128,w:24,l:"Cena/ks",a:"end"},{x:M+154,w:26,l:"Celkem",a:"end"}]:[{x:M,w:150,l:"Položka"},{x:M+156,w:24,l:"Množství",a:"end"}];
+  const pages=[];let out="",y=0;
+  const head=first=>{out="";y=M+6;out+=T(M,y,6,"Rozvaděč — "+(p.name||"bez názvu")+(first?"":" (pokračování)"),'font-weight="bold"');y+=6;
+    out+=T(M,y,3.2,(p.job?"Zakázka: "+p.job+" — ":"")+"Fáze: "+p.phases+"F · Typ montáže: "+p.mountType+" · Datum tisku: "+today());y+=7;
+    cols.forEach(c=>{out+=T(c.a?c.x+c.w:c.x,y,3,c.l,`font-weight="bold"${c.a?` text-anchor="end"`:""}`);});y+=1.8;out+=`<line x1="${M}" y1="${y}" x2="${W-M}" y2="${y}" stroke="#111" stroke-width="0.3"/>`;y+=5;};
+  const flush=()=>{pages.push({w:W,h:H,svg:svgPage(W,H,out+T(W-M,H-8,2.6,"strana "+(pages.length+1),'text-anchor="end" fill="#666"'))});};
+  head(true);
+  for(const r of rows){
+    const rh=r.note?9.5:6.5;
+    if(y+rh>H-22){flush();head(false);}
+    out+=T(cols[0].x,y,3.3,fit(r.name,cols[0].w,3.3));
+    if(r.note)out+=T(cols[0].x,y+3.8,2.6,fit(r.note,cols[0].w,2.6),'fill="#555"');
+    out+=T(cols[1].x+cols[1].w,y,3.3,fmtNum(r.qty)+" ks",'text-anchor="end"');
+    if(priced){out+=T(cols[2].x+cols[2].w,y,3.3,r.price!=null?money(r.price):"—",'text-anchor="end"');out+=T(cols[3].x+cols[3].w,y,3.3,r.price!=null?money(r.price*r.qty):"—",'text-anchor="end"');}
+    y+=rh-3.5;out+=`<line x1="${M}" y1="${y}" x2="${W-M}" y2="${y}" stroke="#ddd" stroke-width="0.2"/>`;y+=5;
+  }
+  if(!rows.length){out+=T(M,y,3.2,"Zatím žádné položky.",'fill="#555"');y+=6;}
+  const tail=[];
+  tail.push({t:"Obsazené moduly: "+k.modules.used+" (s rezervou "+k.modules.withReserve+")",s:3.3});
+  tail.push({t:"Doporučená skříň: "+(p.enclosureName?p.enclosureName+" · ":"")+"min. "+k.modules.withReserve+" modulů",s:3.3});
+  if(priced)tail.push({t:"Celkem materiál: "+money(k.material),s:3.6,b:true});
+  if(priced)tail.push({t:"Ceny jsou jen materiál — nezapomeň přidat práci (montáž, zapojení, revize).",s:2.8,g:true});
+  y+=3;
+  for(const t of tail){if(y+6>H-20){flush();head(false);}out+=T(t.b?W-M:M,y,t.s,t.t,(t.b?'font-weight="bold" text-anchor="end"':"")+(t.g?' fill="#555"':""));y+=t.s+2.6;}
+  if(k.warnings.length){
+    y+=3;if(y+10>H-20){flush();head(false);}out+=T(M,y,3.3,"Kontrola úplnosti",'font-weight="bold"');y+=5;
+    for(const w of k.warnings){for(const [i,l] of wrap(w,W-2*M-4,2.8).entries()){if(y+4>H-18){flush();head(false);}out+=T(M+(i?3:0),y,2.8,(i?"":"• ")+l,'fill="#555"');y+=3.8;}}
+  }
+  flush();return pages;
+}
+/* --- Fyzické schéma (obdoba eQ), skutečné rozměry 1M = 17,5 mm --- */
+const STROKE_BY_KIND={fixed:"#999",circuit:"#333",group:"#333",gap:"#ccc"};
+function docRail(p){
+  const rows=railRows(p);const M=15;
+  const maxW=Math.max(...rows.map(r=>Math.max(r.width,r.blocks.reduce((m,b)=>Math.max(m,b.startModule+b.modules),0))));
+  const rowH=50;const W=Math.max(297,Math.ceil(MODULE_MM*maxW+2*M));const H=Math.max(210,Math.ceil(36+rows.length*rowH+18));
+  let o="";let y=M+6;
+  o+=T(M,y,6,"Fyzické schéma DIN lišty — "+(p.name||"bez názvu"),'font-weight="bold"');y+=6;
+  o+=T(M,y,3.2,(p.job?"Zakázka: "+p.job+" — ":"")+"Mechanický modul (1M) = 17,5 mm · Hlavní přívod: "+(p.feedSide==="top"?"shora":"zdola")+" · Vývody: "+(p.outSide==="top"?"shora":"zdola")+" · Datum tisku: "+today());y+=9;
+  for(const r of rows){
+    const used=r.blocks.reduce((s,b)=>s+b.modules,0);
+    o+=T(M,y,3,"Řada "+(r.index+1)+" — "+used+" / "+r.width+" modulů ("+fmtNum(+(MODULE_MM*r.width).toFixed(1))+" mm lišta)",'fill="#555"');y+=2.5;
+    const top=y;const bh=20;
+    o+=`<rect x="${M-0.8}" y="${top}" width="${MODULE_MM*r.width+1.6}" height="${bh+1.6}" fill="none" stroke="#999" stroke-width="0.3"/>`;
+    o+=`<rect x="${M}" y="${top+bh/2-3.5+0.8}" width="${MODULE_MM*r.width}" height="7" fill="#f1f1f1" stroke="none"/>`;
+    for(const b of r.blocks){
+      const x=M+MODULE_MM*b.startModule,w=MODULE_MM*b.modules;
+      o+=`<rect x="${x+0.15}" y="${top+0.8}" width="${w-0.3}" height="${bh}" fill="${b.kind==="gap"?"none":"#fff"}" stroke="${STROKE_BY_KIND[b.kind]}" stroke-width="0.3"${b.kind==="gap"?' stroke-dasharray="1 1"':""}/>`;
+      if(b.rating)o+=T(x+w/2,top+0.8+bh/2+1,2.6,fit(b.rating,w-1,2.6),'text-anchor="middle"');
+      if(b.kind!=="gap"){
+        const lines=wrap(b.label,w-1,2.4,3);if(b.sub)lines.push(...wrap(b.sub,w-1,2.2,1).map(s=>"\u0001"+s));
+        lines.forEach((l,i)=>{const sub=l.startsWith("\u0001");o+=T(x+w/2,top+bh+5+i*2.9,sub?2.2:2.4,sub?l.slice(1):l,'text-anchor="middle"'+(sub?' fill="#777"':""));});
+      }
+    }
+    y=top+rowH-2.5;
+  }
+  o+=T(M,H-12,2.8,"Šířky bloků odpovídají skutečnému počtu modulů (1M = 17,5 mm) — pro objednání DIN lišty/skříně si podle řad výše spočítej potřebnou šířku.",'fill="#555"');
+  o+=T(M,H-7.5,2.8,"Tiskni ve skutečné velikosti (100 %, bez přizpůsobení); formát stránky "+W+" × "+H+" mm.",'fill="#555"');
+  return[{w:W,h:H,svg:svgPage(W,H,o)}];
+}
+/* --- Jednopólové schéma: převzatá geometrie (funkce te, e9, e8, eY, e$, e0, e1, e2, e3, e4, e7, eU z Auctusu) --- */
+const LS='stroke="#111" stroke-width="0.35"';
+const L=(x1,y1,x2,y2,extra)=>{extra=extra||"";const ls=/stroke-width=/.test(extra)?'stroke="#111"':LS;return `<line x1="${+x1.toFixed(3)}" y1="${+y1.toFixed(3)}" x2="${+x2.toFixed(3)}" y2="${+y2.toFixed(3)}" ${ls} fill="none"${extra?" "+extra:""}/>`;};
+const ST=(x,y,size,text,extra)=>`<text x="${+x.toFixed(3)}" y="${+y.toFixed(3)}" font-size="${size}" font-family="${FONT}" fill="#111"${extra?" "+extra:""}>${esc(text)}</text>`;
+function eTrunc(e,t,n){const s=Math.floor(t/(0.55*n));return s<=0?"":e.length<=s?e:e.slice(0,Math.max(0,s-1)).trimEnd()+"…";}
+const symBreaker=(t,n)=>L(t,n,t,n+2)+L(t,n+6,t,n+8)+L(t,n+6,t-3.2,n+1.6)+L(t-2.4,n+0.8,t-0.4,n+2.8)+L(t-0.4,n+0.8,t-2.4,n+2.8);
+function symRcd(t,nX,l){const a=e=>L(e,l,e,l+1.6)+L(e,l+6.4,e,l+8)+L(e,l+6.4,e-2.8,l+1.6);return a(nX)+a(t)+`<rect x="${nX-4}" y="${l+2.8}" width="${t-nX+8}" height="2.24" fill="#fff" stroke="#111" stroke-width="0.35"/>`+L(nX,l+1.6,t,l+1.6,'stroke-dasharray="1 1"');}
+const symSpd=(t,n)=>`<rect x="${t-2}" y="${n}" width="4" height="5.6" fill="#fff" stroke="#111" stroke-width="0.35"/>`+L(t,n+1.2,t,n+4.4)+`<path d="M ${t-1.2} ${n+3.2} L ${t} ${n+4.4} L ${t+1.2} ${n+3.2}" ${LS} fill="none"/>`+L(t,n+5.6,t,n+8);
+const symMain=(t,n)=>L(t,n,t,n+2)+L(t,n+6,t,n+8)+L(t,n+6,t-3.6,n+1.2)+`<circle cx="${t}" cy="${n+6}" r="0.64" fill="#111"/>`;
+const symEarth=(t,n)=>L(t,n,t,n+3.2)+L(t-3.2,n+3.2,t+3.2,n+3.2)+L(t-2,n+4.8,t+2,n+4.8)+L(t-0.8,n+6.4,t+0.8,n+6.4);
+const dot=(t,n)=>`<circle cx="${+t.toFixed(3)}" cy="${n}" r="0.7" fill="#111"/>`;
+function symLoad(t,n,kind){
+  if(kind==="světelný"){const e=2.8*Math.SQRT1_2;return `<circle cx="${t}" cy="${n+2.8}" r="2.8" fill="#fff" stroke="#111" stroke-width="0.35"/>`+L(t-e,n+2.8-e,t+e,n+2.8+e)+L(t-e,n+2.8+e,t+e,n+2.8-e);}
+  if(kind==="motor")return `<circle cx="${t}" cy="${n+2.8}" r="2.8" fill="#fff" stroke="#111" stroke-width="0.35"/>`+ST(t,n+3.9,3,"M",'text-anchor="middle"');
+  if(kind==="zásuvkový")return `<path d="M ${t-3.2} ${n+3.2} A 3.2 3.2 0 0 1 ${t+3.2} ${n+3.2}" fill="#fff" stroke="#111" stroke-width="0.35"/>`+L(t-3.2,n+3.2,t+3.2,n+3.2);
+  return `<rect x="${t-3.2}" y="${n}" width="6.4" height="4" fill="#fff" stroke="#111" stroke-width="0.35"/>`+L(t-3.2,n+2,t+3.2,n+2);
+}
+function vText(x,y,avail,text,size=2.6){const i=eTrunc(String(text||""),avail,size);return i?ST(x,y,size,i,`transform="rotate(-90 ${+x.toFixed(3)} ${y})" text-anchor="start"`):"";}
+function outgoingSvg(t,fromY,nBusY){
+  const a=t.x,r=fromY===40?44:18;
+  return L(a,fromY,a,r)+symBreaker(a,r)+ST(a+1.5,r+3.2,2.6,t.device.tag)+ST(a+1.5,r+6.2,2.6,t.device.rating)+L(a,r+8,a,91)+vText(a+1.5,79.5,79.5-(r+10),t.cable)+dot(a,nBusY)+dot(a,85)+symLoad(a,91,t.kind)+vText(a+1.5,127.5,26.5,t.name);
+}
+function mkOutgoing(c,n){return{id:c.id,device:{tag:"FA"+n,rating:(c.characteristic||"B")+(c.ratedCurrent||DEFAULT_CURRENT[c.kind])+"/"+poles(c.phase)},cable:c.cable||"",name:c.name||"Okruh",kind:c.kind,x:0,circuitNumber:""};}
+function buildSheets(p){
+  const cm=new Map(p.circuits.map(c=>[c.id,c])),gm=new Map(p.groups.map(g=>[g.id,g]));
+  const pos=new Map(p.layout.map((e,i)=>[e.refId||"#"+i,1000*e.row+e.startModule]));
+  const placedGroups=new Set(p.layout.filter(e=>e.kind==="group"&&e.refId&&gm.has(e.refId)).map(e=>e.refId));
+  const rowsIdx=[...new Set(p.layout.map(e=>e.row))].sort((a,b)=>a-b);
+  let fa=0,fi=0;const sheets=[];
+  for(const row of rowsIdx){
+    const entries=p.layout.filter(e=>e.row===row).sort((a,b)=>a.startModule-b.startModule);
+    const outs=[],rcds=[],seq=[];
+    for(const e of entries){
+      if(!e.refId)continue;
+      if(e.kind==="group"){
+        const g=gm.get(e.refId);if(!g)continue;const n=++fi;
+        const og=p.circuits.filter(c=>c.protection==="shared"&&c.groupId===g.id).sort((a,b)=>(pos.get(a.id)||0)-(pos.get(b.id)||0)).map(c=>mkOutgoing(c,++fa));
+        const rcd={id:g.id,device:{tag:"FI"+n,rating:(g.ratedCurrent||40)+"/"+(poles(g.phase)+1)+"/"+(g.sensitivity||"0,03")},name:g.name||"Chránič",x:0,busFrom:0,busTo:0,nPoleX:0,nFeedX:0,nBusFrom:0,nBusTo:0,nLabel:"N"+n,outgoings:og};
+        rcds.push(rcd);seq.push({rcd,outgoing:null});
+      }else if(e.kind==="circuit"){
+        const c=cm.get(e.refId);if(!c||(c.protection==="shared"&&c.groupId&&placedGroups.has(c.groupId)))continue;
+        const o=mkOutgoing(c,++fa);outs.push(o);seq.push({rcd:null,outgoing:o});
+      }
+    }
+    if(!outs.length&&!rcds.length)continue;
+    const slots=[];for(const s of seq){if(s.rcd){slots.push({rcd:s.rcd,outgoing:null});for(const o of s.rcd.outgoings)slots.push({rcd:s.rcd,outgoing:o});}else slots.push(s);}
+    const h=Math.min(34,Math.max(15,222/Math.max(1,slots.length)));
+    slots.forEach((s,i)=>{const x=45+h*i+h/2;if(s.outgoing)s.outgoing.x=x;else s.rcd.x=x;});
+    for(const r of rcds){r.nPoleX=r.x-3.5;r.nFeedX=r.nPoleX-2.5;if(r.outgoings.length){r.busFrom=r.outgoings[0].x;r.busTo=r.outgoings[r.outgoings.length-1].x;r.nBusFrom=r.nPoleX;r.nBusTo=r.busTo;}}
+    const width=Math.max(277,45+h*slots.length+10);const footer=[];let b=0;
+    for(const s of slots){
+      if(!s.outgoing){footer.push({circuitNumber:"",x:s.rcd.x,equipment:s.rcd.device.tag});continue;}
+      s.outgoing.circuitNumber=(row+1)+"."+(++b);footer.push({circuitNumber:s.outgoing.circuitNumber,x:s.outgoing.x,equipment:s.outgoing.name});
+    }
+    sheets.push({row,index:sheets.length+1,system:p.phases==="3"?"3 PE N, AC, 50 Hz, 230/400 V, TN-C-S":"1 PE N, AC, 50 Hz, 230 V, TN-C-S",feed:null,feedReference:null,outgoings:outs,rcds,footer,width,slotWidth:h,enclosure:p.enclosureName||""});
+  }
+  if(sheets.length){
+    const t=p.feedSide==="bottom"?sheets[sheets.length-1]:sheets[0];
+    t.feed={mainSwitch:{tag:"Q01",rating:p.mainRatedCurrent?p.mainRatedCurrent+"/"+poles(p.phases):""},spd:p.spdModules>0?{tag:"F1"}:null,cable:p.mainCable||""};
+    for(const s of sheets)if(s!==t)s.feedReference="z hlavního přívodu, list "+t.index;
+  }
+  return sheets;
+}
+function sheetSvgInner(t,panelName,count){
+  const a=Math.max(6,t.slotWidth-8);const rW=e=>Math.max(a,e.busTo+t.slotWidth/2-(e.x+4));
+  const i=t.footer.length?t.footer[0].x-t.slotWidth/2:45;
+  const o=Math.min(t.width-2,t.footer.length?t.footer[t.footer.length-1].x+t.slotWidth/2:t.width-2);
+  let s="";
+  s+=ST(45,6,3.2,t.system)+ST(2,6,3.6,eTrunc(panelName,41,3.6),'font-weight="bold"')+ST(t.width-2,6,2.8,"list "+t.index+"/"+count,'text-anchor="end"');
+  s+=L(2,12,t.width-2,12,'stroke-width="0.6"');
+  s+=ST(45,10.5,2.4,t.system.startsWith("3")?"L1, L2, L3":"L1");
+  if(t.feed){
+    s+=L(10,12,10,18)+symMain(10,18)+ST(12,21,2.6,t.feed.mainSwitch.tag)+ST(12,24,2.6,t.feed.mainSwitch.rating)+L(10,26,10,75)+vText(11.5,79.5,51.5,t.feed.cable);
+    if(t.feed.spd)s+=L(24,12,24,18)+symSpd(24,18)+ST(26,21,2.6,t.feed.spd.tag)+L(24,26,24,85)+dot(24,85);
+    s+=L(36,85,36,91)+dot(36,85)+symEarth(36,91)+ST(36,102,2.4,"Pospojování",'text-anchor="middle"');
+  }else s+=ST(2,22,2.6,t.feedReference||"");
+  for(const e of t.rcds){
+    s+=L(e.x,12,e.x,18)+symRcd(e.x,e.nPoleX,18);
+    if(e.outgoings.length)s+=L(e.nFeedX,81,e.nFeedX,18)+dot(e.nFeedX,81)+L(e.nFeedX,18,e.nPoleX,18)+L(e.nPoleX,26,e.nPoleX,76)+L(e.nBusFrom,76,e.nBusTo,76)+ST(e.nBusFrom,75,2.4,e.nLabel);
+    s+=ST(e.x+4,21,2.6,eTrunc(e.device.tag,rW(e),2.6))+ST(e.x+4,24,2.6,eTrunc(e.device.rating,rW(e),2.6))+L(e.x,26,e.x,40);
+    if(e.outgoings.length)s+=L(e.x,40,e.busTo,40);
+    for(const og of e.outgoings)s+=outgoingSvg(og,40,76);
+  }
+  for(const og of t.outgoings)s+=outgoingSvg(og,12,81);
+  s+=L(8,81,t.width-2,81)+ST(4,82,2.8,"N")+L(8,85,t.width-2,85)+ST(4,86,2.8,"PE");
+  ["obvod čís.","zařízení","Pi (W)"].forEach((lab,n)=>{s+=L(2,129+5*n,t.width-2,129+5*n)+ST(3,129+5*n+3.4,2.4,lab);});
+  s+=L(2,144,t.width-2,144)+L(2,149,t.width-2,149)+L(2,144,2,149)+L(i,144,i,149)+ST(3,147.4,2.4,"rozvaděč typ")+L(2,129,2,144)+L(i,129,i,144);
+  for(const f of t.footer){const x=Math.min(f.x+t.slotWidth/2,o);s+=L(x,129,x,144)+ST(f.x,132.4,2.4,f.circuitNumber,'text-anchor="middle"')+ST(f.x,137.4,2.2,eTrunc(f.equipment,t.slotWidth-1,2.2),'text-anchor="middle"');}
+  s+=ST(i+2,147.4,2.4,t.enclosure);
+  return s;
+}
+function docSingleLine(p){
+  const W=297,H=210,sheets=buildSheets(p),name=p.name||"Rozvaděč";
+  const head=()=>T(16.35,14,5,"Jednopólové schéma — "+name,'font-weight="bold"')+T(16.35,20,3,(p.job?"Zakázka: "+p.job+" — ":"")+"Datum tisku: "+today());
+  if(!sheets.length)return[{w:W,h:H,svg:svgPage(W,H,head()+T(16.35,32,3.4,"Rozvaděč zatím nemá žádné okruhy."))}];
+  return sheets.map(t=>{const sh=151/t.width*264.3;return{w:W,h:H,svg:svgPage(W,H,head()+`<svg x="16.35" y="${Math.max(26,(H-sh)/2+6)}" width="264.3" height="${sh}" viewBox="0 0 ${t.width} 151">${sheetSvgInner(t,name,sheets.length)}</svg>`)};});
+}
+/* --- Výrobní štítek (obdoba tn) --- */
+function nameplateData(p,c){
+  const nz=a=>a.filter(r=>String(r.value||"").trim()!=="");const vyk=p.standard==="61439-2";
+  return{firm:(c.name||"").trim(),logo:c.logo,
+    vyrobce:nz([{label:"Výrobce",value:c.name},{label:"IČO",value:c.ico},{label:"Adresa",value:c.address},{label:"Telefon",value:c.phone}]),
+    ident:nz([{label:"Výrobní číslo",value:p.serialNumber},{label:"Označení",value:p.name},{label:"Datum výroby",value:fmtDate(p.productionDate)},{label:"Norma",value:"ČSN EN "+p.standard}]),
+    params:nz([{label:"Jmenovité napětí Un",value:p.phases==="3"?"400/230 V":"230 V"},{label:"Jmenovitý kmitočet",value:"50 Hz"},{label:"Jmenovitý proud In",value:p.ratedCurrent},{label:"Soustava sítě",value:"TN-C-S"},{label:"Krytí IP",value:p.ipRating},{label:"Krytí IK",value:vyk?p.ikRating:""},{label:"Zkratová odolnost Icc",value:vyk?p.shortCircuitCurrent:""}])};
+}
+function docNameplate(p){
+  const W=210,H=297,X=15,Y=15,LW=90,LH=60,pad=4,d=nameplateData(p,db.company);
+  let s=`<defs><clipPath id="npc"><rect x="${X}" y="${Y}" width="${LW}" height="${LH}"/></clipPath></defs>`;
+  s+=`<rect x="${X}" y="${Y}" width="${LW}" height="${LH}" fill="#fff" stroke="#999" stroke-width="0.3" stroke-dasharray="1.2 0.8"/><g clip-path="url(#npc)">`;
+  let y=Y+pad;const hx=X+pad;let tx=hx;
+  if(d.logo){s+=`<image x="${hx}" y="${y}" width="8" height="8" preserveAspectRatio="xMidYMid meet" href="${d.logo}" xlink:href="${d.logo}"/>`;tx+=10;}
+  s+=T(tx,y+(d.logo?5.4:3.2),3.175,fit(d.firm,LW-2*pad-(tx-hx),3.175),'font-weight="bold"');
+  y+=(d.logo?8:4.2)+1.5;s+=`<line x1="${hx}" y1="${y}" x2="${X+LW-pad}" y2="${y}" stroke="#000" stroke-width="0.3"/>`;y+=1.5;
+  const fs=2.47,lh=fs*1.35,col=(LW-2*pad)*0.38;
+  for(const tbl of[d.vyrobce,d.ident,d.params]){if(!tbl.length)continue;for(const r of tbl){y+=lh;s+=T(hx,y-0.7,fs,r.label,'fill="#333"')+T(hx+col,y-0.7,fs,fit(r.value,LW-2*pad-col,fs),'font-weight="bold"');}y+=1.5;}
+  s+="</g>";
+  s+=T(X,Y+LH+6,2.8,"Výrobní štítek 90 × 60 mm — vystřihni podle čárkovaného okraje. Co není vyplněné v Nastavení, na štítku není.",'fill="#777"');
+  return[{w:W,h:H,svg:svgPage(W,H,s)}];
+}
+const DOCS={bom:{label:"Kusovník",btn:"Tisk kusovníku",fn:docBom,file:"kusovnik"},rail:{label:"Fyzické schéma",btn:"Tisk fyzického schématu",fn:docRail,file:"fyzicke-schema"},singleLine:{label:"Jednopólové schéma",btn:"Tisk jednopólového schématu",fn:docSingleLine,file:"jednopolove-schema"},nameplate:{label:"Výrobní štítek",btn:"Výrobní štítek",fn:docNameplate,file:"vyrobni-stitek"}};
+function printPages(pages){
+  $("#printArea").innerHTML=pages.map(pg=>`<div class="pp" style="width:${pg.w}mm;height:${pg.h}mm">${pg.svg}</div>`).join("");
+  $("#pageStyle").textContent=`@page{size:${pages[0].w}mm ${pages[0].h}mm;margin:0}`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>window.print()));
+}
+function tabPrint(p,el){
+  const doc=DOCS[ui.printDoc]?ui.printDoc:"bom";
+  el.innerHTML=`<div class="card"><h3>Tisk</h3><p class="muted" style="margin:0 0 12px">Kusovník je přehled materiálu k objednání. Fyzické schéma ukazuje skutečné rozměry DIN lišty (1M = 17,5 mm). Jednopólové schéma je zjednodušený nákres zapojení pro orientaci na stavbě — tiskne se na šířku (landscape), skupina okruhů pod jedním chráničem se nikdy nerozdělí mezi dva listy.</p>
+  <div class="row">${Object.entries(DOCS).map(([k,d])=>`<button class="btn${k==="bom"?" primary":""}" data-print="${k}">🖨 ${d.btn}</button>`).join("")}</div>
+  <div class="row" style="margin-top:8px"><span class="hint">Náhled:</span>${Object.entries(DOCS).map(([k,d])=>`<button class="btn small${k===doc?" primary":""}" data-prev="${k}">${d.label}</button>`).join("")}<div class="spacer"></div><button class="btn small" id="btnPdfOne">⬇ Stáhnout PDF (${DOCS[doc].label})</button><button class="btn small" id="btnPdfAll">⬇ Stáhnout PDF (vše)</button></div>
+  <div class="pages" id="previewPages"></div></div>`;
+  const pages=DOCS[doc].fn(p);
+  $("#previewPages").innerHTML=pages.map(pg=>`<div class="pg" style="width:${Math.min(1100,pg.w*3.2)}px">${pg.svg}</div>`).join("");
+  el.querySelectorAll("[data-print]").forEach(b=>b.onclick=()=>{ui.printDoc=b.dataset.print;render();printPages(DOCS[b.dataset.print].fn(p));});
+  el.querySelectorAll("[data-prev]").forEach(b=>b.onclick=()=>{ui.printDoc=b.dataset.prev;render();});
+  $("#btnPdfOne").onclick=async()=>{try{download((slug(p.name)||"rozvadec")+"-"+DOCS[doc].file+".pdf",await pagesToPdf(DOCS[doc].fn(p)));}catch(e){alert("PDF se nepodařilo vytvořit: "+e.message);}};
+  $("#btnPdfAll").onclick=async()=>{try{download((slug(p.name)||"rozvadec")+".pdf",await panelPdf(p));}catch(e){alert("PDF se nepodařilo vytvořit: "+e.message);}};
+}
+/* ===== PDF (bez knihoven: stránky SVG -> obrázek -> PDF) ===== */
+const PX_PER_MM=7;
+function svgToCanvas(svg,wmm,hmm){
+  return new Promise((res,rej)=>{
+    const img=new Image();
+    img.onload=()=>{let sc=PX_PER_MM;const maxDim=7000;if(wmm*sc>maxDim||hmm*sc>maxDim)sc=Math.min(maxDim/wmm,maxDim/hmm);
+      const c=document.createElement("canvas");c.width=Math.round(wmm*sc);c.height=Math.round(hmm*sc);
+      const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);res(c);};
+    img.onerror=()=>rej(new Error("SVG se nepodařilo vykreslit"));
+    img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+  });
+}
+async function deflate(u8){
+  const cs=new CompressionStream("deflate");const stream=new Blob([u8]).stream().pipeThrough(cs);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function pageImage(pg){
+  const c=await svgToCanvas(pg.svg,pg.w,pg.h);
+  if(window.CompressionStream){
+    const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;const rgb=new Uint8Array(c.width*c.height*3);
+    for(let i=0,j=0;i<d.length;i+=4,j+=3){rgb[j]=d[i];rgb[j+1]=d[i+1];rgb[j+2]=d[i+2];}
+    return{w:c.width,h:c.height,filter:"FlateDecode",data:await deflate(rgb)};
+  }
+  const b=await new Promise(r=>c.toBlob(r,"image/jpeg",0.92));
+  return{w:c.width,h:c.height,filter:"DCTDecode",data:new Uint8Array(await b.arrayBuffer())};
+}
+async function pagesToPdf(pages){
+  const enc=new TextEncoder();const parts=[];let offset=0;const offsets=[];
+  const add=u8=>{parts.push(u8);offset+=u8.length;};const addStr=s=>add(enc.encode(s));
+  addStr("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  const n=pages.length;const kids=[];for(let i=0;i<n;i++)kids.push((3+i*3)+" 0 R");
+  const obj=(num,body)=>{offsets[num]=offset;addStr(num+" 0 obj\n");if(typeof body==="string")addStr(body);else body();addStr("\nendobj\n");};
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2,`<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${n} >>`);
+  for(let i=0;i<n;i++){
+    const pg=pages[i];const im=await pageImage(pg);
+    const pw=+(pg.w*72/25.4).toFixed(2),ph=+(pg.h*72/25.4).toFixed(2);const base=3+i*3;
+    obj(base,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${base+1} 0 R >> >> /Contents ${base+2} 0 R >>`);
+    obj(base+1,()=>{addStr(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /${im.filter} /Length ${im.data.length} >>\nstream\n`);add(im.data);addStr("\nendstream");});
+    const content=`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q\n`;
+    obj(base+2,`<< /Length ${enc.encode(content).length} >>\nstream\n${content}endstream`);
+  }
+  const total=3+n*3;const xref=offset;
+  let x=`xref\n0 ${total}\n0000000000 65535 f \n`;for(let k=1;k<total;k++)x+=String(offsets[k]).padStart(10,"0")+" 00000 n \n";
+  x+=`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;addStr(x);
+  return new Blob(parts,{type:"application/pdf"});
+}
+async function panelPdf(p){return pagesToPdf([...docBom(p),...docRail(p),...docSingleLine(p),...docNameplate(p)]);}
+
+/* ===== soubory: export/import, stažení ===== */
+function download(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);}
+const isoDay=()=>new Date().toISOString().slice(0,10);
+function dbJsonBlob(){return new Blob([JSON.stringify({...db,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"});}
+function panelJsonBlob(p){return new Blob([JSON.stringify({format:"rozvadec-editor-panel",version:1,exportedAt:new Date().toISOString(),panel:p,company:db.company},null,2)],{type:"application/json"});}
+$("#btnExport").onclick=()=>{download("rozvadece-zaloha-"+isoDay()+".json",dbJsonBlob());toast("Záloha stažena ("+db.panels.length+" rozvaděčů).");};
+$("#btnImport").onclick=()=>$("#fileImport").click();
+$("#fileImport").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{importJsonText(await f.text());}catch(err){alert("Soubor se nepodařilo načíst: "+err.message);}};
+function importJsonText(text){
+  const d=normDb(JSON.parse(text));
+  if(!d||!d.panels.length)throw new Error("V souboru nejsou žádné rozvaděče z této aplikace.");
+  mutate(()=>{
+    for(const p of d.panels){const i=db.panels.findIndex(x=>x.id===p.id);if(i>=0)db.panels[i]=p;else db.panels.push(p);}
+    const c=db.company;if(!c.name&&!c.ico&&!c.address&&!c.phone&&!c.logo&&d.company)db.company=d.company;
+    if(d.panels.length===1){ui.panelId=d.panels[0].id;}
+  });
+  toast("Načteno "+d.panels.length+" "+(d.panels.length===1?"rozvaděč":"rozvaděčů")+" (stejné ID se přepsalo, ostatní zůstaly).");
+  return d.panels.length;
+}
+
+/* ===== uložení PDF + JSON do složky na počítači ===== */
+let saveDirHandle=null,folderSaveTimer=null,folderSaveBusy=false;const dirtyPanels=new Set();
+const IDB_NAME="rozvadec-editor-fs";
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(IDB_NAME,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains("kv"))r.result.createObjectStore("kv");};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbSet(k,v){const d=await idbOpen();return new Promise((res,rej)=>{const tx=d.transaction("kv","readwrite");tx.objectStore("kv").put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
+async function idbGet(k){const d=await idbOpen();return new Promise((res,rej)=>{const tx=d.transaction("kv","readonly");const q=tx.objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+async function writeToDir(dir,name,blob){const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close();}
+async function ensureDirPermission(h,interactive){if(!h)return false;const o={mode:"readwrite"};if(h.queryPermission){let p=await h.queryPermission(o);if(p==="granted")return true;if(!interactive)return false;if(h.requestPermission)p=await h.requestPermission(o);return p==="granted";}return true;}
+const panelBase=p=>(slug(p.name)||"rozvadec")+"-"+p.id.slice(0,4);
+async function saveToFolder(interactive,panelIds){
+  const targets=(panelIds||db.panels.map(p=>p.id)).map(getPanel).filter(Boolean);
+  if(!window.showDirectoryPicker){
+    if(!interactive)return false;
+    for(const p of targets){download(panelBase(p)+".pdf",await panelPdf(p));download(panelBase(p)+".json",panelJsonBlob(p));}
+    download("rozvadece-zaloha.json",dbJsonBlob());
+    setStatus("Prohlížeč neumí vybrat složku. PDF a JSON se stáhly do Stažených souborů.");return true;
+  }
+  if(!saveDirHandle){if(!interactive)return false;saveDirHandle=await window.showDirectoryPicker({id:"rozvadece-slozka",mode:"readwrite"});try{await idbSet("dir",saveDirHandle);}catch(e){}}
+  const ok=await ensureDirPermission(saveDirHandle,interactive);
+  if(!ok){setStatus("Složka „"+(saveDirHandle.name||"")+"“ není povolená k zápisu. Klikni na Uložit PDF do složky.",true);return false;}
+  const names=[];
+  for(const p of targets){await writeToDir(saveDirHandle,panelBase(p)+".pdf",await panelPdf(p));await writeToDir(saveDirHandle,panelBase(p)+".json",panelJsonBlob(p));names.push(panelBase(p)+".pdf/.json");}
+  await writeToDir(saveDirHandle,"rozvadece-zaloha.json",dbJsonBlob());names.push("rozvadece-zaloha.json");
+  setStatus("Uloženo do složky "+(saveDirHandle.name||"vybraná složka")+": "+names.join(", ")+" · "+new Date().toLocaleTimeString("cs-CZ"));
+  return true;
+}
+function scheduleFolderSave(){
+  if(ui.panelId)dirtyPanels.add(ui.panelId);
+  if(!saveDirHandle)return;
+  clearTimeout(folderSaveTimer);
+  folderSaveTimer=setTimeout(async()=>{
+    if(folderSaveBusy){scheduleFolderSave();return;}
+    folderSaveBusy=true;const ids=[...dirtyPanels].filter(getPanel);dirtyPanels.clear();
+    try{await saveToFolder(false,ids);}catch(e){setStatus("Automatické uložení do složky selhalo: "+e.message+" — klikni na Uložit PDF do složky.",true);}
+    finally{folderSaveBusy=false;}
+  },2000);
+}
+$("#btnSavePdf").onclick=async()=>{
+  try{const ok=await saveToFolder(true,ui.panelId?[ui.panelId]:null);if(ok)toast("Uloženo. Další změny se do složky ukládají samy.");}
+  catch(e){if(e&&e.name==="AbortError")return;alert("Uložení do složky se nepodařilo ("+(e&&e.message)+"). Otevři aplikaci v Chrome nebo Edge na počítači, nebo použij Export JSON.");}
+};
+$("#btnUndo").onclick=undo;
+
+/* ===== ukázka ===== */
+function demoPanel(){
+  const p=newPanel("RD Ukázka – hlavní rozvaděč","Ukázková zakázka");
+  Object.assign(p,{mainRatedCurrent:"25",mainCable:"CYKY-J 5×10",reserveMargin:20,mainModules:4,spdModules:4,rowWidths:[24,24,24],ratedCurrent:"25 A",ipRating:"IP40",serialNumber:"2026-001",productionDate:isoDay()});
+  const g1={id:uid(),name:"Chránič 1",phase:"3",modules:4,circuitCount:6,ratedCurrent:40,sensitivity:"0,03",item:"",price:""};
+  const g2={id:uid(),name:"Chránič 2",phase:"3",modules:4,circuitCount:6,ratedCurrent:40,sensitivity:"0,03",item:"",price:""};
+  const g3={id:uid(),name:"Chránič – Varná deska",phase:"3",modules:4,circuitCount:1,ratedCurrent:null,sensitivity:null,item:"",price:""};
+  p.groups.push(g1,g2,g3);
+  const C=(name,kind,phase,protection,g,cable,rc)=>({id:uid(),name,kind,phase,protection,groupId:g?g.id:null,modules:circuitModulesSuggest(phase,protection),cable,ratedCurrent:rc||null,characteristic:null,item:"",price:""});
+  p.circuits.push(
+    C("Světla 1NP","světelný","1","shared",g1,"CYKY-J 3×1,5"),C("Zásuvky obývák","zásuvkový","1","shared",g1,"CYKY-J 3×2,5"),C("Zásuvky kuchyň","zásuvkový","1","shared",g1,"CYKY-J 3×2,5"),
+    C("Světla 2NP","světelný","1","shared",g2,"CYKY-J 3×1,5"),C("Zásuvky ložnice","zásuvkový","1","shared",g2,"CYKY-J 3×2,5"),C("Zásuvky koupelna","zásuvkový","1","shared",g2,"CYKY-J 3×2,5"),
+    C("Pračka","spotřebič","1","rcbo",null,"CYKY-J 3×2,5"),C("Trouba","spotřebič","1","rcbo",null,"CYKY-J 3×2,5"),
+    C("Varná deska","spotřebič","3","shared",g3,"CYKY-J 5×2,5"),C("Venkovní zásuvka","zásuvkový","1","bare",null,"CYKY-J 3×2,5"));
+  p.accessories.push({id:uid(),name:"Svorkovnice N",qty:1,price:""},{id:uid(),name:"Svorkovnice PE",qty:1,price:""},{id:uid(),name:"Propojovací lišta 3F",qty:2,price:""});
+  for(const g of p.groups)p.layout.push({id:uid(),kind:"group",refId:g.id,row:0,startModule:0,modules:0});
+  for(const c of p.circuits)p.layout.push({id:uid(),kind:"circuit",refId:c.id,row:0,startModule:0,modules:0});
+  arrange(p);return p;
+}
+
+/* ===== start ===== */
+load();
+lastSavedRaw=localStorage.getItem(STORE_KEY);
+if(location.hash==="#demo"&&!db.panels.length){const p=demoPanel();db.panels.push(p);ui.panelId=p.id;ui.tab="rail";persist();}
+render();
+setStatus(db.panels.length?"Data se ukládají automaticky do tohoto prohlížeče. Pro jistotu ukládej i do složky (Uložit PDF do složky) nebo Export JSON.":"Data se ukládají automaticky do tohoto prohlížeče. Pro jistotu ukládej i do složky nebo Export JSON.");
+(async()=>{try{const h=await idbGet("dir");if(h){saveDirHandle=h;const ok=await ensureDirPermission(h,false);setStatus(ok?"Složka pro PDF: "+(h.name||"vybraná složka")+". Změny se do ní ukládají samy.":"Složka „"+(h.name||"")+"“ potřebuje znovu povolit — klikni na Uložit PDF do složky.",!ok);}}catch(e){}})();
+/* jiná záložka s touto aplikací uložila změny -> načti je, ať je tahle záložka nepřepíše starými daty */
+window.addEventListener("storage",e=>{if(e.key!==STORE_KEY||!e.newValue)return;try{const d=normDb(JSON.parse(e.newValue));if(d){db=d;lastSavedRaw=e.newValue;render();setStatus("Načteny změny z jiné záložky "+new Date().toLocaleTimeString("cs-CZ"));}}catch(err){}});
+window.__rozvadec={get db(){return db;},ui,render,mutate,arrange,computed,buildSheets,DOCS,pagesToPdf,panelPdf,importJsonText,dbJsonBlob,getPanel,demoPanel,autoDesign,addPreset,dropEntry,railRows};
+</script>
+</body>
+</html>
