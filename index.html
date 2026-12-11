@@ -86,6 +86,9 @@ details#chaseOpts summary{font-weight:700;min-height:44px;display:flex;align-ite
 #prevImgs img{width:100%;border:1px solid #d1d5db;border-radius:8px;margin:6px 0;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;pointer-events:auto}
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
+#printMode{width:100%;margin:8px 0}
+#printMode button{flex:1}
+#printSheets{display:none}
 #boardFrame{flex:1;width:100%;border:0;min-height:0;background:#f4f5f8;display:none}
 body.mode-board #floors,
 body.mode-board #bUndo,
@@ -102,6 +105,14 @@ body.mode-board #toast{display:none!important}
   body.mode-board #live,
   body.mode-board #palette{display:none!important}
   body.mode-board #boardFrame{display:block!important;position:fixed;inset:0;width:100%;height:100%;border:0}
+  body:not(.mode-board) #app,
+  body:not(.mode-board) .modal,
+  body:not(.mode-board) .toast,
+  body:not(.mode-board) #copyFallback{display:none!important}
+  body:not(.mode-board) #printSheets{display:block!important}
+  #printSheets img{display:block;width:100%;height:auto;page-break-after:always;break-after:page}
+  #printSheets img:last-child{page-break-after:auto;break-after:auto}
+  @page{margin:8mm}
 }
 </style>
 </head>
@@ -164,7 +175,15 @@ body.mode-board #toast{display:none!important}
     <div id="routeList"></div>
   </div>
   <div class="row"><button class="primary" id="sShare">Sdílet souhrn (text)</button><button id="sCopy">Kopírovat text</button></div>
-  <h3>Uložit / poslat obrázky</h3>
+  <h3>Tisk a obrázky</h3>
+  <p class="small">Vyber, jestli půdorys tisknout barevně, nebo černobíle. Stejný režim platí pro tisk, PDF i obrázek.</p>
+  <div class="seg" id="printMode" role="group" aria-label="Režim tisku půdorysu">
+    <button type="button" id="pmColor">Barevný tisk</button>
+    <button type="button" id="pmBw">Černobílý tisk</button>
+  </div>
+  <p class="small" id="printModeHint"></p>
+  <div class="row"><button type="button" id="printCur">Tisknout otevřené podlaží</button><button type="button" id="printAllFloors">Tisknout obě</button></div>
+  <div class="row"><button type="button" id="pdfCur">PDF otevřené podlaží</button><button type="button" id="pdfAll">PDF obě podlaží</button></div>
   <div class="row" id="expRow"></div>
   <div class="row"><button class="primary" id="sAll">📤 Poslat vše (obrázky + souhrn)</button></div>
   <div id="noteList"></div>
@@ -209,6 +228,7 @@ body.mode-board #toast{display:none!important}
   <div class="row"><button type="button" id="scaleCancel">Zrušit</button><button type="button" class="primary" id="scaleOk">Uložit měřítko</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
+<div id="printSheets"></div>
 
 <script>
 "use strict";
@@ -311,6 +331,7 @@ function normalize(s){
   const hf=Number(s.chase.horizFactor);
   s.chase.horizFactor=(isFinite(hf) && hf>0) ? clampNum(hf,1,3) : d.horizFactor;
   if(!FLOORS.includes(s.cur)) s.cur="1NP";
+  s.printBw = s.printBw === true;
   return s;
 }
 function load(){
@@ -1003,8 +1024,25 @@ function openSum(){
   $("routeList").innerHTML=routeListHTML();
   fillChaseForm();
   renderNotes();
-  $("expRow").innerHTML=FLOORS.map(f=>`<button data-f="${f}">🖼 Obrázek ${f}</button>`).join("");
+  $("expRow").innerHTML=FLOORS.map(f=>`<button type="button" data-f="${f}">🖼 Obrázek ${f}</button>`).join("");
+  syncPrintMode();
   $("mSum").classList.add("show");
+  prepareExports();
+}
+function syncPrintMode(){
+  const bw=printBw();
+  $("pmColor").classList.toggle("on", !bw);
+  $("pmBw").classList.toggle("on", bw);
+  $("pmColor").setAttribute("aria-pressed", bw?"false":"true");
+  $("pmBw").setAttribute("aria-pressed", bw?"true":"false");
+  $("printModeHint").textContent=bw
+    ? "Černobíle: podklad se zesvětlí a čáry ztmaví. Značky, popisky i trasy drážek jsou černé s bílým lemem, ať jdou přečíst i na tmavé zdi."
+    : "Barevně: značky zůstanou ve svých barvách (zásuvka červeně, vypínač modře, světlo oranžově, data zeleně).";
+}
+function setPrintBw(bw){
+  st.printBw=!!bw;
+  save();
+  syncPrintMode();
   prepareExports();
 }
 async function copySum(){
@@ -1055,13 +1093,27 @@ $("chaseWrap").addEventListener("click",e=>{
   }
 });
 $("sShare").onclick=async()=>{ const t=sumText(); if(navigator.share){ try{ await navigator.share({title:st.project,text:t}); }catch(e){} } else { try{ await navigator.clipboard.writeText(t); toast("Souhrn zkopírován"); }catch(e){} } };
-let prepared={}, prepVer=-1, dataVer=0;
+$("pmColor").onclick=()=>setPrintBw(false);
+$("pmBw").onclick=()=>setPrintBw(true);
+$("printCur").onclick=()=>printFloors([st.cur]);
+$("printAllFloors").onclick=()=>printFloors(FLOORS);
+$("pdfCur").onclick=()=>downloadPdf([st.cur]);
+$("pdfAll").onclick=()=>downloadPdf(FLOORS);
+let prepared={key:"", files:{}}, prepToken=0, dataVer=0;
+function exportKey(){ return dataVer+(printBw()?":bw":":c"); }
 async function prepareExports(){
-  const v=dataVer; if(prepVer===v) return prepared;
-  const out={}; for(const f of FLOORS){ const b=await exportFloor(f,true); if(b) out[f]=new File([b],fname(f),{type:"image/png"}); }
-  prepared=out; prepVer=v; return out;
+  const token=++prepToken, key=exportKey();
+  if(prepared.key===key) return prepared.files;
+  const out={};
+  for(const f of FLOORS){
+    const b=await exportFloor(f,true);
+    if(token!==prepToken) return prepared.files;
+    if(b) out[f]=new File([b], fname(f,{bw:printBw()}), {type:"image/png"});
+  }
+  prepared={key, files:out};
+  return out;
 }
-function getFiles(list){ return (prepVer===dataVer)? list.map(f=>prepared[f]).filter(Boolean) : null; }
+function getFiles(list){ return prepared.key===exportKey() ? list.map(f=>prepared.files[f]).filter(Boolean) : null; }
 $("expRow").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return;
   const files=getFiles([b.dataset.f]); if(!files){ toast("Chvilku, připravuji obrázky…"); prepareExports(); return; }
   if(!files.length){ toast(b.dataset.f+": chybí půdorys"); return; }
@@ -1071,7 +1123,7 @@ $("sAll").onclick=()=>{
   const t=sumText(); const all=files.concat([new File([t],fname("souhrn").replace(".png",".txt"),{type:"text/plain"})]);
   shareFiles(all,t);
 };
-function fname(f){ return (st.project||"zakazka").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"_")+"_"+f+".png"; }
+function fname(f, opt){ return (st.project||"zakazka").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"_")+"_"+f+(opt&&opt.bw?"_cb":"")+".png"; }
 function shareFiles(files,text){
   // volá se přímo z ťuknutí (iOS vyžaduje gesto uživatele)
   if(navigator.canShare && navigator.canShare({files})){
@@ -1091,14 +1143,41 @@ function showPreview(files){
 $("pClose").onclick=()=>$("mPrev").classList.remove("show");
 async function shareOrDownload(files,text){ shareFiles(files,text); }
 function loadImg(src){ return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src; }); }
-function strokePoly(ctx, pts, sw, color){
+function printBw(){ return st.printBw===true; }
+function paintSym(sym){ return printBw() ? {k:sym.k,n:sym.n,s:sym.s,c:"#000",p:sym.p,t:sym.t} : sym; }
+function strokePoly(ctx, pts, sw, color, halo){
   if(!pts || pts.length<2) return;
+  const h=halo||2.6;
   ctx.lineJoin="round"; ctx.lineCap="round";
   ctx.beginPath();
   ctx.moveTo(pts[0].x, pts[0].y);
   for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
-  ctx.strokeStyle="#fff"; ctx.lineWidth=sw*2.6; ctx.stroke();
+  ctx.strokeStyle="#fff"; ctx.lineWidth=sw*h; ctx.stroke();
   ctx.strokeStyle=color; ctx.lineWidth=sw; ctx.stroke();
+}
+/* Černobílý tisk: podklad do kontrastní šedé, ať čáry zůstanou černé a papír bílý. */
+function monoPlan(ctx, x, y, w, h){
+  if(w<1||h<1) return;
+  let id; try{ id=ctx.getImageData(x,y,w,h); }catch(e){ return; }
+  const a=id.data, n=w*h, hist=new Uint32Array(256), lum=new Uint8Array(n);
+  for(let i=0,p=0;i<a.length;i+=4,p++){
+    const g=(a[i]*0.299+a[i+1]*0.587+a[i+2]*0.114)|0;
+    lum[p]=g; hist[g]++;
+  }
+  let lo=0, hi=255, acc=0;
+  for(;lo<250;lo++){ acc+=hist[lo]; if(acc>n*0.005) break; }
+  acc=0;
+  for(;hi>5;hi--){ acc+=hist[hi]; if(acc>n*0.005) break; }
+  if(hi-lo<24){ lo=0; hi=255; }
+  const span=Math.max(1, hi-lo);
+  for(let p=0,i=0;p<n;p++,i+=4){
+    let t=(lum[p]-lo)/span;
+    if(t<0) t=0; else if(t>1) t=1;
+    const v=t<=0.52 ? Math.pow(t/0.52, 1.85)*0.42 : 0.42+Math.pow((t-0.52)/0.48, 0.55)*0.58;
+    const g=v<0?0:v>1?255:(v*255)|0;
+    a[i]=a[i+1]=a[i+2]=g;
+  }
+  ctx.putImageData(id,x,y);
 }
 function wrapText(ctx, text, maxW){
   const words=String(text).split(" ");
@@ -1121,10 +1200,11 @@ function chaseExportLines(f){
   lines.push(`Do nabídky: ${fmtM(ch.offer)} (${ch.offerNote})`);
   return lines;
 }
-async function exportFloor(f,quiet){
-  const src=imgSrc(f); if(!src){ if(!quiet) toast(f+": chybí půdorys"); return null; }
+async function renderFloorCanvas(f){
+  const src=imgSrc(f); if(!src) return null;
   const im=await loadImg(src); const W=im.naturalWidth, H=im.naturalHeight;
   const u=Math.max(W,H)*st.size/100;
+  const bw=printBw();
   const c=counts(); const used=SYMS.filter(s=>c[s.k][f]>0);
   const pad=Math.round(W*0.02), lh=Math.round(Math.max(W,H)*0.028), head=Math.round(lh*1.8);
   const cv=document.createElement("canvas"); const ctx=cv.getContext("2d");
@@ -1137,42 +1217,113 @@ async function exportFloor(f,quiet){
   const legH=pad*2+rows*lh*1.5+chaseH;
   cv.width=W; cv.height=head+H+legH; ctx.fillStyle="#fff"; ctx.fillRect(0,0,cv.width,cv.height);
   ctx.fillStyle="#111827"; ctx.font=`700 ${lh}px Arial, Helvetica, sans-serif`; ctx.textBaseline="middle"; ctx.textAlign="left";
-  ctx.fillText(`${st.project} – ${FLOOR_NAMES[f]} – ${new Date().toLocaleDateString("cs-CZ")}`, pad, head/2);
+  const modeNote=bw?" · černobílý tisk":"";
+  ctx.fillText(`${st.project} – ${FLOOR_NAMES[f]} – ${new Date().toLocaleDateString("cs-CZ")}${modeNote}`, pad, head/2);
   ctx.drawImage(im,0,head);
+  if(bw) monoPlan(ctx, 0, head, W, H);
   ctx.save(); ctx.translate(0,head);
   const sw=Math.max(W,H)*0.0042;
+  const routeC=bw?"#000":"#6d28d9", labelC=bw?"#000":"#4c1d95";
   for(const rt of floorRoutes(f)){
-    strokePoly(ctx, rt.pts, sw, "#6d28d9");
+    strokePoly(ctx, rt.pts, bw?sw*1.15:sw, routeC, bw?4.2:2.6);
     const len=routeMeters(f, rt.pts);
     if(len.meters==null) continue;
     const mid=pointAtHalf(rt.pts), label=fmtM(len.meters), fs=Math.max(sw*2.8, u*0.46);
     ctx.font=`600 ${fs}px Arial, Helvetica, sans-serif`;
-    const tw=ctx.measureText(label).width+fs*0.7;
-    ctx.fillStyle="rgba(255,255,255,.94)"; ctx.strokeStyle="#6d28d9"; ctx.lineWidth=Math.max(1, fs*0.08);
+    const tw=ctx.measureText(label).width+fs*0.8;
+    ctx.fillStyle="#fff"; ctx.strokeStyle=labelC; ctx.lineWidth=Math.max(1.5, fs*0.1);
     ctx.beginPath(); ctx.rect(mid.x-tw/2, mid.y-fs*0.72, tw, fs*1.44); ctx.fill(); ctx.stroke();
-    ctx.fillStyle="#4c1d95"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillStyle=labelC; ctx.textAlign="center"; ctx.textBaseline="middle";
     ctx.fillText(label, mid.x, mid.y);
   }
   ctx.textAlign="left";
-  for(const it of st.floors[f].items){ const sym=SYM[it.t]; if(!sym) continue; symCanvas(ctx,sym,it.x,it.y,u);
-    if(st.labels&&it.note){ const fs=u*0.75; ctx.font=`${fs}px Arial, Helvetica, sans-serif`; const tw=ctx.measureText(it.note).width+fs*0.6;
-      ctx.fillStyle="rgba(255,255,255,.9)"; ctx.strokeStyle=sym.c; ctx.lineWidth=u*0.06; ctx.beginPath(); ctx.rect(it.x+u*1.35,it.y-fs*0.7,tw,fs*1.4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle="#111827"; ctx.textBaseline="middle"; ctx.textAlign="left"; ctx.fillText(it.note,it.x+u*1.35+fs*0.3,it.y); } }
+  for(const it of st.floors[f].items){ const sym=SYM[it.t]; if(!sym) continue; const ink=paintSym(sym); symCanvas(ctx,ink,it.x,it.y,u);
+    if(st.labels&&it.note){ const fs=u*0.75; ctx.font=`700 ${fs}px Arial, Helvetica, sans-serif`; const tw=ctx.measureText(it.note).width+fs*0.8;
+      ctx.fillStyle="#fff"; ctx.strokeStyle=ink.c; ctx.lineWidth=Math.max(bw?1.5:u*0.06, u*0.08); ctx.beginPath(); ctx.rect(it.x+u*1.35,it.y-fs*0.75,tw,fs*1.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle="#000"; ctx.textBaseline="middle"; ctx.textAlign="left"; ctx.fillText(it.note,it.x+u*1.35+fs*0.35,it.y); } }
   ctx.restore();
-  const y0=head+H; ctx.fillStyle="#f3f4f6"; ctx.fillRect(0,y0,W,legH);
+  const y0=head+H; ctx.fillStyle=bw?"#fff":"#f3f4f6"; ctx.fillRect(0,y0,W,legH);
+  if(!bw){ ctx.strokeStyle="#e5e7eb"; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(0,y0); ctx.lineTo(W,y0); ctx.stroke(); }
+  else { ctx.strokeStyle="#000"; ctx.lineWidth=Math.max(1, lh*0.06); ctx.beginPath(); ctx.moveTo(pad,y0+2); ctx.lineTo(W-pad,y0+2); ctx.stroke(); }
   const cw=(W-pad*2)/cols, lu=lh*0.42; let tot=0;
-  used.forEach((s,i)=>{ const cx=pad+(i%cols)*cw, cy=y0+pad+Math.floor(i/cols)*lh*1.5+lh*0.7; symCanvas(ctx,s,cx+lu*1.4,cy,lu);
-    ctx.fillStyle="#111827"; ctx.font=`${lh*0.62}px Arial, Helvetica, sans-serif`; ctx.textAlign="left"; ctx.textBaseline="middle";
+  used.forEach((s,i)=>{ const cx=pad+(i%cols)*cw, cy=y0+pad+Math.floor(i/cols)*lh*1.5+lh*0.7; symCanvas(ctx,paintSym(s),cx+lu*1.4,cy,lu);
+    ctx.fillStyle="#000"; ctx.font=`${lh*0.62}px Arial, Helvetica, sans-serif`; ctx.textAlign="left"; ctx.textBaseline="middle";
     ctx.fillText(`${s.n}: ${c[s.k][f]} ks`, cx+lu*3.2, cy); tot+=c[s.k][f]; });
   const i=used.length, cx=pad+(i%cols)*cw, cy=y0+pad+Math.floor(i/cols)*lh*1.5+lh*0.7;
-  ctx.font=`700 ${lh*0.62}px Arial, Helvetica, sans-serif`; ctx.fillStyle="#111827"; ctx.textAlign="left";
+  ctx.font=`700 ${lh*0.62}px Arial, Helvetica, sans-serif`; ctx.fillStyle="#000"; ctx.textAlign="left";
   ctx.fillText(`Celkem bodů ${f}: ${tot}`, cx+lu*0.4, cy);
   ctx.font=`${Math.round(lh*0.55)}px Arial, Helvetica, sans-serif`;
   chaseLines.forEach((line,n)=>{
     ctx.fillText(line, pad, y0+pad+rows*lh*1.5+lh*0.45+n*lh*0.85);
   });
+  return cv;
+}
+async function exportFloor(f,quiet){
+  const src=imgSrc(f); if(!src){ if(!quiet) toast(f+": chybí půdorys"); return null; }
+  const cv=await renderFloorCanvas(f); if(!cv){ if(!quiet) toast(f+": chybí půdorys"); return null; }
   return await new Promise(r=>cv.toBlob(r,"image/png"));
 }
+function jpegBytes(cv){ return new Promise(res=>cv.toBlob(async b=>{ res(new Uint8Array(await b.arrayBuffer())); }, "image/jpeg", 0.86)); }
+async function floorsToPdf(list){
+  const pages=[];
+  for(const f of list){
+    const cv=await renderFloorCanvas(f); if(!cv) continue;
+    pages.push({name:f, w:cv.width, h:cv.height, jpg:await jpegBytes(cv)});
+  }
+  if(!pages.length) return null;
+  const enc=new TextEncoder(); const parts=[]; let offset=0; const offsets=[];
+  const add=u8=>{ parts.push(u8); offset+=u8.length; };
+  const addStr=s=>add(enc.encode(s));
+  addStr("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  const n=pages.length, kids=[];
+  for(let i=0;i<n;i++) kids.push((3+i*3)+" 0 R");
+  const obj=(num,body)=>{ offsets[num]=offset; addStr(num+" 0 obj\n"); if(typeof body==="string") addStr(body); else body(); addStr("\nendobj\n"); };
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2,`<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${n} >>`);
+  for(let i=0;i<n;i++){
+    const pg=pages[i];
+    const landscape=pg.w>pg.h;
+    const PW=landscape?841.89:595.28, PH=landscape?595.28:841.89, margin=28;
+    const sc=Math.min((PW-2*margin)/pg.w, (PH-2*margin)/pg.h);
+    const dw=+(pg.w*sc).toFixed(2), dh=+(pg.h*sc).toFixed(2);
+    const ox=+((PW-dw)/2).toFixed(2), oy=+((PH-dh)/2).toFixed(2);
+    const base=3+i*3;
+    obj(base,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${base+1} 0 R >> >> /Contents ${base+2} 0 R >>`);
+    obj(base+1,()=>{ addStr(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpg.length} >>\nstream\n`); add(pg.jpg); addStr("\nendstream"); });
+    const content=`q ${dw} 0 0 ${dh} ${ox} ${oy} cm /Im0 Do Q\n`;
+    obj(base+2,`<< /Length ${enc.encode(content).length} >>\nstream\n${content}endstream`);
+  }
+  const total=3+n*3, xref=offset;
+  let x=`xref\n0 ${total}\n0000000000 65535 f \n`;
+  for(let k=1;k<total;k++) x+=String(offsets[k]).padStart(10,"0")+" 00000 n \n";
+  x+=`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  addStr(x);
+  return new Blob(parts,{type:"application/pdf"});
+}
+async function downloadPdf(list){
+  const blob=await floorsToPdf(list);
+  if(!blob){ toast("Není co uložit – chybí půdorys"); return; }
+  const name=fname(list.length>1?"pudorysy":list[0], {bw:printBw()}).replace(/\.png$/,".pdf");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  toast(printBw()?"PDF černobíle staženo":"PDF barevně staženo");
+}
+async function printFloors(list){
+  const box=$("printSheets"); box.innerHTML="";
+  let n=0;
+  for(const f of list){
+    const cv=await renderFloorCanvas(f); if(!cv) continue;
+    const img=document.createElement("img");
+    img.alt=FLOOR_NAMES[f]+(printBw()?" černobíle":" barevně");
+    img.src=cv.toDataURL("image/png");
+    box.appendChild(img); n++;
+    await new Promise(res=>{ if(img.complete) res(); else img.onload=res; });
+  }
+  if(!n){ toast("Není co tisknout – chybí půdorys"); return; }
+  $("mSum").classList.remove("show");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>window.print()));
+}
+window.addEventListener("afterprint",()=>{ const box=$("printSheets"); if(box) box.innerHTML=""; });
 
 /* ---------- menu ---------- */
 $("bMenu").onclick=()=>{
@@ -1456,7 +1607,7 @@ try{
 if(startMode==="board") document.body.classList.add("mode-board");
 showFloor(st.cur);
 applyMode(startMode);
-window.__gch={st:()=>st, counts, sumText, exportFloor, SYMS, floorChase, normalize, fmtM, parseDec, HEIGHT_GROUPS, allocId, applyMode};
+window.__gch={st:()=>st, counts, sumText, exportFloor, renderFloorCanvas, floorsToPdf, SYMS, floorChase, normalize, fmtM, parseDec, HEIGHT_GROUPS, allocId, applyMode, printBw};
 </script>
 </body>
 </html>
