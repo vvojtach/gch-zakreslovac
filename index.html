@@ -21,8 +21,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{position:fixed;inset:0}
 #app{display:flex;flex-direction:column;height:100%}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;padding-top:calc(6px + var(--sat));background:var(--panel);border-bottom:1px solid var(--line)}
-#modes{flex:1 1 100%}
+header{position:relative;z-index:8;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;padding-top:calc(6px + var(--sat));background:var(--panel);border-bottom:1px solid var(--line)}
+#modes{flex:0 0 auto}
 #modes button{flex:1}
 .seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .seg button{border:0;border-radius:0;min-width:58px}
@@ -48,7 +48,7 @@ button:disabled{opacity:.4}
 #routeBar .btns button{flex:1;min-height:48px;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 #zoom button{width:48px;height:48px;padding:0;font-size:22px;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 #empty{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:24px;text-align:center;color:var(--muted)}
-#live{display:flex;gap:6px;align-items:stretch;background:#eff6ff;border-top:1px solid #bfdbfe;padding:6px 8px 4px}
+#live{display:flex;gap:6px;align-items:stretch;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:6px 8px;margin:8px 0}
 #liveChips{display:flex;gap:6px;overflow-x:auto;flex:1;align-items:center;touch-action:pan-x;-webkit-overflow-scrolling:touch}
 #liveChips button{flex:0 0 auto;min-height:40px;font-size:13px;padding:0 10px;white-space:nowrap}
 #liveChips button.go{background:#111827;color:#fff;border-color:#111827}
@@ -114,6 +114,15 @@ body.mode-board #live,
 body.mode-board #palette{display:none!important}
 body.mode-board #boardFrame{display:block}
 body.mode-board #toast{display:none!important}
+@media (max-width:1099px){
+  body.mode-board #modes{flex:1 1 100%}
+  body:not(.mode-board) #planName,
+  body:not(.mode-board) #bLib,
+  body:not(.mode-board) #saveState{display:none}
+  body:not(.mode-board) #modes{position:absolute;top:calc(100% + 8px);right:8px;z-index:7;flex:none;width:auto;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+  body:not(.mode-board) #modePlan{display:none}
+  body:not(.mode-board) #hint{right:148px}
+}
 @media print{
   body.mode-board header,
   body.mode-board #view,
@@ -160,10 +169,6 @@ body.mode-board #toast{display:none!important}
       </div>
     </div>
   </div>
-  <div id="live">
-    <div id="liveChips"></div>
-    <button type="button" id="liveCopy" class="primary">Kopírovat</button>
-  </div>
   <div id="palette"></div>
   <iframe id="boardFrame" title="Rozvaděč"></iframe>
 </div>
@@ -181,6 +186,10 @@ body.mode-board #toast{display:none!important}
 <div class="modal" id="mSum"><div class="sheet">
   <h2>Souhrn bodů</h2>
   <p class="small" id="sumProj"></p>
+  <div id="live">
+    <div id="liveChips"></div>
+    <button type="button" id="liveCopy" class="primary">Kopírovat</button>
+  </div>
   <div id="sumTable"></div>
   <h3>Odhad drážek <span class="small">(orientační)</span></h3>
   <p class="small">Svislé metry jsou počet prvků krát výška od podlahy. Vodorovný odhad je vzdušná čára k nejbližšímu rozvaděči, prodloužená o rezervu. Přesněji naklikáš trasy nástrojem Drážka. Do nabídky nepočítám odhad k rozvaděči a nakreslené trasy najednou, ať se metry nezdvojí.</p>
@@ -217,6 +226,8 @@ body.mode-board #toast{display:none!important}
 
 <div class="modal" id="mMenu"><div class="sheet">
   <h2>Nastavení</h2>
+  <div class="row"><button type="button" class="primary" id="mOpenLib">Uložené půdorysy a rozvaděče</button></div>
+  <p class="small" id="menuSave"></p>
   <label class="lb">Název zakázky (objeví se na exportu)</label>
   <input type="text" id="mProj" enterkeyhint="done">
   <label class="lb">Velikost značek</label>
@@ -235,7 +246,7 @@ body.mode-board #toast{display:none!important}
   <h3>Záloha</h3>
   <div class="row"><button id="mBackup">💾 Uložit zálohu (soubor)</button><button id="mRestore">📂 Načíst zálohu</button></div>
   <div class="row"><button class="danger" id="mClear">Smazat všechny značky na tomto podlaží</button></div>
-  <p class="small">Tento půdorys se ukládá sám. Další zakázky jsou pod tlačítkem Uložené. Záloha v menu je jen tento půdorys, celou knihovnu (půdorysy i rozvaděče) stáhneš v Uložených.</p>
+  <p class="small">Tento půdorys se ukládá sám. Další zakázky jsou pod Uložené. Záloha v menu je jen tento půdorys, celou knihovnu (půdorysy i rozvaděče) stáhneš v Uložených.</p>
   <div class="row"><button class="primary" id="mClose">Zavřít</button></div>
 </div></div>
 
@@ -507,11 +518,16 @@ let saveT=null, saveGen=0;
 function setSaveUi(kind, when){
   const el=$("saveState"); if(!el) return;
   el.classList.remove("busy","bad");
-  if(kind==="busy"){ el.classList.add("busy"); el.textContent="Ukládám…"; return; }
-  if(kind==="bad"){ el.classList.add("bad"); el.textContent="Neuloženo"; return; }
+  if(kind==="busy"){ el.classList.add("busy"); el.textContent="Ukládám…"; syncMenuSave(); return; }
+  if(kind==="bad"){ el.classList.add("bad"); el.textContent="Neuloženo"; syncMenuSave(); return; }
   const d=when?new Date(when):new Date();
   const t=isNaN(d.getTime())?"":d.toLocaleTimeString("cs-CZ",{hour:"2-digit",minute:"2-digit"});
   el.textContent=t?("Uloženo "+t):"Uloženo";
+  syncMenuSave();
+}
+function syncMenuSave(){
+  const menu=$("menuSave"); if(!menu) return;
+  menu.textContent=$("saveState").textContent;
 }
 function save(){
   if(!plansReady) return;
@@ -1417,6 +1433,7 @@ function refreshSumIfOpen(){
   if(!$("cableForm").contains(document.activeElement)) fillCableForm();
 }
 function openSum(){
+  updLive();
   $("sumProj").textContent=`${st.project} · ${new Date().toLocaleDateString("cs-CZ")} · zvýrazněné podlaží je otevřené. Text ke kopírování obsahuje odhad drážek i kabelů.`;
   renderSumTable();
   $("chaseFigures").innerHTML=chaseFiguresHTML();
@@ -1654,19 +1671,26 @@ async function renderFloorCanvas(f){
   }
   ctx.textAlign="left";
   for(const it of st.floors[f].items){ const sym=SYM[it.t]; if(!sym) continue; const ink=paintSym(sym); symCanvas(ctx,ink,it.x,it.y,u);
-    if(st.labels&&it.note){ const fs=u*0.75; ctx.font=`700 ${fs}px Arial, Helvetica, sans-serif`; const tw=ctx.measureText(it.note).width+fs*0.8;
-      ctx.fillStyle="#fff"; ctx.strokeStyle=ink.c; ctx.lineWidth=Math.max(bw?1.5:u*0.06, u*0.08); ctx.beginPath(); ctx.rect(it.x+u*1.35,it.y-fs*0.75,tw,fs*1.5); ctx.fill(); ctx.stroke();
-      ctx.fillStyle="#000"; ctx.textBaseline="middle"; ctx.textAlign="left"; ctx.fillText(it.note,it.x+u*1.35+fs*0.35,it.y); } }
+    if(st.labels&&it.note){ const fs=u*0.75;
+      if(bw){
+        ctx.font=`700 ${fs}px Arial, Helvetica, sans-serif`; const tw=ctx.measureText(it.note).width+fs*0.8;
+        ctx.fillStyle="#fff"; ctx.strokeStyle=ink.c; ctx.lineWidth=Math.max(1.5, u*0.08); ctx.beginPath(); ctx.rect(it.x+u*1.35,it.y-fs*0.75,tw,fs*1.5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle="#000"; ctx.textBaseline="middle"; ctx.textAlign="left"; ctx.fillText(it.note,it.x+u*1.35+fs*0.35,it.y);
+      }else{
+        ctx.font=`${fs}px Arial, Helvetica, sans-serif`; const tw=ctx.measureText(it.note).width+fs*0.6;
+        ctx.fillStyle="rgba(255,255,255,.9)"; ctx.strokeStyle=ink.c; ctx.lineWidth=u*0.06; ctx.beginPath(); ctx.rect(it.x+u*1.35,it.y-fs*0.7,tw,fs*1.4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle="#111827"; ctx.textBaseline="middle"; ctx.textAlign="left"; ctx.fillText(it.note,it.x+u*1.35+fs*0.3,it.y);
+      } } }
   ctx.restore();
   const y0=head+H; ctx.fillStyle=bw?"#fff":"#f3f4f6"; ctx.fillRect(0,y0,W,legH);
   if(!bw){ ctx.strokeStyle="#e5e7eb"; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(0,y0); ctx.lineTo(W,y0); ctx.stroke(); }
   else { ctx.strokeStyle="#000"; ctx.lineWidth=Math.max(1, lh*0.06); ctx.beginPath(); ctx.moveTo(pad,y0+2); ctx.lineTo(W-pad,y0+2); ctx.stroke(); }
-  const cw=(W-pad*2)/cols, lu=lh*0.42; let tot=0;
+  const cw=(W-pad*2)/cols, lu=lh*0.42, legInk=bw?"#000":"#111827"; let tot=0;
   used.forEach((s,i)=>{ const cx=pad+(i%cols)*cw, cy=y0+pad+Math.floor(i/cols)*lh*1.5+lh*0.7; symCanvas(ctx,paintSym(s),cx+lu*1.4,cy,lu);
-    ctx.fillStyle="#000"; ctx.font=`${lh*0.62}px Arial, Helvetica, sans-serif`; ctx.textAlign="left"; ctx.textBaseline="middle";
+    ctx.fillStyle=legInk; ctx.font=`${lh*0.62}px Arial, Helvetica, sans-serif`; ctx.textAlign="left"; ctx.textBaseline="middle";
     ctx.fillText(`${s.n}: ${c[s.k][f]} ks`, cx+lu*3.2, cy); tot+=c[s.k][f]; });
   const i=used.length, cx=pad+(i%cols)*cw, cy=y0+pad+Math.floor(i/cols)*lh*1.5+lh*0.7;
-  ctx.font=`700 ${lh*0.62}px Arial, Helvetica, sans-serif`; ctx.fillStyle="#000"; ctx.textAlign="left";
+  ctx.font=`700 ${lh*0.62}px Arial, Helvetica, sans-serif`; ctx.fillStyle=legInk; ctx.textAlign="left";
   ctx.fillText(`Celkem bodů ${f}: ${tot}`, cx+lu*0.4, cy);
   ctx.font=`${Math.round(lh*0.55)}px Arial, Helvetica, sans-serif`;
   chaseLines.forEach((line,n)=>{
@@ -1806,11 +1830,11 @@ function updHint(){
   const n=items().length, rt=floorRoutes(st.cur).length;
   let t;
   if(tool==="pan") t="Vyber značku dole, pak ťukni do plánu. Dvěma prsty zoom.";
-  else if(tool==="del") t="Guma: ťukni na značku nebo na čáru trasy.";
+  else if(tool==="del") t=rt ? "Guma: ťukni na značku nebo na čáru trasy." : "Guma: ťukni na značku, kterou chceš smazat.";
   else if(tool==="drazka") t=draftPts.length ? "Drážka: "+draftPts.length+" bodů. Ulož, nebo uber poslední bod." : "Drážka: ťukej body trasy. Dva prsty posunou plán.";
   else if(tool==="meritko") t=calP1 ? "Měřítko: ťukni druhý bod známé délky." : "Měřítko: ťukni první bod, třeba zárubeň dveří.";
   else t="Vkládáš: "+SYM[tool].n+" – ťukni do plánu.";
-  $("hintTxt").textContent=t+`  (${st.cur}: ${n} zn.${rt?" · "+rt+" tras":""})`;
+  $("hintTxt").textContent=t+"  ("+st.cur+": "+n+" ks"+(rt?" · "+rt+" tras":"")+")";
 }
 function updRouteBar(){
   const bar=$("routeBar");
@@ -2365,6 +2389,7 @@ async function renderLib(){
 }
 function wireLibrary(){
   $("bLib").onclick=()=>{ $("mLib").classList.add("show"); renderLib(); };
+  $("mOpenLib").onclick=()=>{ closeMenu(); $("mLib").classList.add("show"); renderLib(); };
   $("libClose").onclick=closeLib;
   $("mLib").addEventListener("click",e=>{ if(e.target.id==="mLib") closeLib(); });
   $("libAskCancel").onclick=()=>closeAsk(null);
