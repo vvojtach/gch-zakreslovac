@@ -823,13 +823,15 @@ function settingsFields(){
     {name:"feedSide",label:"Hlavní přívod",type:"select",options:side},
     {name:"outSide",label:"Vývody okruhů",type:"select",options:side},
     {name:"mountType",label:"Typ montáže",type:"select",options:[{value:"nástěnný",label:"Nástěnný"},{value:"zapuštěný",label:"Zapuštěný"}]},
-    {name:"standard",label:"Norma",type:"select",hint:"Řídí, co se na štítek vypíše.",options:[{value:"61439-3",label:"ČSN EN 61439-3 — rozvodnice pro laiky"},{value:"61439-2",label:"ČSN EN 61439-2 — výkonový rozvaděč"}]},
+    {name:"standard",label:"Norma",type:"select",hint:"Na štítku DBO se vypíše jako ČSN EN IEC 61439-3 (DBO).",options:[{value:"61439-3",label:"ČSN EN IEC 61439-3 — rozvodnice pro laiky (DBO)"},{value:"61439-2",label:"ČSN EN IEC 61439-2 — výkonový rozvaděč"}]},
     {name:"serialNumber",label:"Výrobní číslo",hint:"Píšeš si ho sám, appka ho negeneruje."},
     {name:"productionDate",label:"Datum výroby",type:"date",hint:"Kdy rozvaděč vznikl, ne kdy vznikl záznam."},
     {name:"ratedCurrent",label:"Jmenovitý proud In",placeholder:"40 A"},
     {name:"ipRating",label:"Krytí IP",placeholder:"IP40"},
-    {name:"ikRating",label:"Krytí IK",placeholder:"IK08",hint:"Na štítek jen u ČSN EN 61439-2."},
-    {name:"shortCircuitCurrent",label:"Zkratová odolnost Icc",placeholder:"6 kA",hint:"Na štítek jen u ČSN EN 61439-2."}
+    {name:"ikRating",label:"Krytí IK",placeholder:"IK08",hint:"Na štítek jen když je vyplněné."},
+    {name:"shortCircuitCurrent",label:"Zkratová odolnost Icc",placeholder:"≤ 10 kA",hint:"Na štítek jen když je vyplněné. Icw se na štítek DBO nepíše."},
+    {name:"weightKg",label:"Hmotnost [kg]",hint:"Na štítek jen když je větší než 30 kg."},
+    {name:"nameplateSize",label:"Rozměr výrobního štítku",type:"select",options:[{value:"90x60",label:"90 × 60 mm"},{value:"105x74",label:"105 × 74 mm (předsekaný arch, 8 ks na A4)"}],hint:"Výchozí je 90 × 60 mm. Tiskni na odolnou samolepicí fólii v měřítku 100 %."}
   ];
 }
 const NUMERIC_SETTINGS=new Set(["reserveMargin","mainModules","spdModules","otherModules"]);
@@ -848,15 +850,15 @@ function tabSettings(p,el){
   <div class="grid2">${fh("enclosureName")}${fh("enclosurePrice")}</div>
   ${fh("otherModules")}
   <div class="grid3">${fh("feedSide")}${fh("outSide")}${fh("mountType")}</div>
-  <h4>Výrobní štítek</h4><p class="hint" style="margin:0 0 8px">Údaje na štítek podle ČSN EN 61439. Co nevyplníš, na štítku není.</p>
-  <div class="grid2">${fh("standard")}${fh("serialNumber")}${fh("productionDate")}${fh("ratedCurrent")}${fh("ipRating")}${fh("ikRating")}${fh("shortCircuitCurrent")}</div></div>
+  <h4>Výrobní štítek</h4><p class="hint" style="margin:0 0 8px">IP se vypisuje vždy. Icc, IK a hmotnost jen když jsou zadané, hmotnost jen nad 30 kg. Icw na štítek DBO nepatří.</p>
+  <div class="grid2">${fh("standard")}${fh("serialNumber")}${fh("productionDate")}${fh("ratedCurrent")}${fh("ipRating")}${fh("ikRating")}${fh("shortCircuitCurrent")}${fh("weightKg")}${fieldHtml(F.find(f=>f.name==="nameplateSize"), p.nameplateSize||"90x60")}</div></div>
   <div class="card" id="companyCard"><h3>Údaje firmy na štítek</h3><p class="hint" style="margin:0 0 8px">Společné pro všechny rozvaděče.</p>
   <div class="grid2">${fieldHtml({name:"c_name",label:"Výrobce (název firmy)"},c.name)}${fieldHtml({name:"c_ico",label:"IČO"},c.ico)}${fieldHtml({name:"c_address",label:"Adresa"},c.address)}${fieldHtml({name:"c_phone",label:"Telefon"},c.phone)}</div>
   <div class="row"><button class="btn" id="btnLogo">${c.logo?"Změnit logo":"Nahrát logo"}</button>${c.logo?`<img src="${c.logo}" style="height:32px;width:32px;object-fit:contain;border:1px solid var(--border);border-radius:4px"><button class="btn small danger" id="btnLogoDel">Odebrat logo</button>`:""}<input type="file" id="logoFile" accept="image/*" hidden></div></div>`;
   el.querySelectorAll(".card:first-child [name]").forEach(inp=>inp.addEventListener("change",()=>{
     const n=inp.name;let v=inp.value;
     if(NUMERIC_SETTINGS.has(n))v=Math.max(0,Math.round(num(v,0)));
-    if(n==="mainPrice"||n==="spdPrice"||n==="enclosurePrice")v=v===""?"":num(v,"");
+    if(n==="mainPrice"||n==="spdPrice"||n==="enclosurePrice"||n==="weightKg")v=v===""?"":num(v,"");
     if(n==="name"&&!String(v).trim()){inp.value=p.name;return;}
     mutate(pp=>{
       const oldFeed=feedRow(pp);
@@ -1720,8 +1722,8 @@ function railItems(p){
 /* ----- výrobní štítek ----- */
 function dboHeat(p){return window.GCHZDbo?GCHZDbo.compute(p):null;}
 function dboIna(p){
-  if(p.ratedCurrent)return String(p.ratedCurrent);
-  if(p.mainRatedCurrent)return String(p.mainRatedCurrent).replace(/\s*A$/i,"")+" A";
+  if(p.ratedCurrent)return String(p.ratedCurrent).trim();
+  if(p.mainRatedCurrent)return String(p.mainRatedCurrent).replace(/\s*A$/i,"").trim()+" A";
   return "";
 }
 function dboRdfText(p){
@@ -1729,56 +1731,201 @@ function dboRdfText(p){
   if(!h||!h.items.length)return "";
   return String(h.rdf).replace(".",",");
 }
-function nameplateData(p,c){
-  const nz=a=>a.filter(r=>String(r.value||"").trim()!=="");
-  const vyk=p.standard==="61439-2";
-  const co=c||{};
+function dboIp(p){
+  const own=String(p.ipRating||"").trim();
+  if(own)return own;
+  if(window.GCHZDbo&&p.dbo&&p.dbo.enclosureId){
+    const e=GCHZDbo.enclosureById(p.dbo.enclosureId);
+    if(e&&e.ip)return e.ip;
+  }
+  return "";
+}
+function dboUn(p){
   const dbo=window.GCHZDbo?GCHZDbo.normDbo(p.dbo):{};
-  return {firm:(co.name||"").trim(),logo:co.logo||"",
-    vyrobce:nz([{label:"Výrobce",value:co.name},{label:"IČO",value:co.ico},{label:"Adresa",value:co.address},{label:"Telefon",value:co.phone}]),
-    ident:nz([{label:"Výrobní číslo",value:p.serialNumber},{label:"Označení",value:p.name},{label:"Datum výroby",value:fmtDate(p.productionDate)},{label:"Norma",value:"ČSN EN IEC "+(p.standard||"61439-3")}]),
-    params:nz([{label:"Jmenovité napětí Un",value:dbo.un||(p.phases==="3"?"400/230 V":"230 V")},{label:"Jmenovitý kmitočet",value:dbo.freq||"50 Hz"},{label:"Jmenovitý proud InA",value:dboIna(p)},{label:"RDF",value:dboRdfText(p)},{label:"Soustava sítě",value:dbo.system||"TN-C-S"},{label:"Krytí IP",value:p.ipRating},{label:"Krytí IK",value:p.ikRating||(vyk?"":"")},{label:"Zkratová odolnost Icc",value:p.shortCircuitCurrent||dbo.icc||""}])};
+  let u=String(dbo.un||"").trim();
+  if(!u)u=String(p.phases)==="3"?"400/230 V":"230 V";
+  if(!/\bAC\b/i.test(u))u=u.replace(/\s+$/,"")+" AC";
+  return u.replace(/\s+/g," ").trim();
+}
+function dboFreq(p){
+  const dbo=window.GCHZDbo?GCHZDbo.normDbo(p.dbo):{};
+  return String(dbo.freq||"50 Hz").trim();
+}
+function dboSystem(p){
+  const dbo=window.GCHZDbo?GCHZDbo.normDbo(p.dbo):{};
+  return String(dbo.system||"TN-C-S").trim();
+}
+function dboStandardLabel(p){
+  const s=p.standard||"61439-3";
+  return s==="61439-3"?"ČSN EN IEC 61439-3 (DBO)":"ČSN EN IEC "+s;
+}
+function nameplateBox(p){
+  const s=String((p&&p.nameplateSize)||"90x60");
+  if(s==="105x74")return {w:105,h:74,key:"105x74",label:"105 × 74 mm"};
+  return {w:90,h:60,key:"90x60",label:"90 × 60 mm"};
+}
+/* Značka CE podle mřížky přílohy II nařízení (ES) č. 765/2008:
+   každé písmeno je mezikruží R=10, r=7; středy 17 čtverců od sebe;
+   E má střední čárku o 2 čtverce kratší. Výška se jen škáluje, nedeformuje. */
+function ceMark(x,yTop,h){
+  const u=h/20;
+  const P=(gx,gy)=>[x+gx*u, yTop+(20-gy)*u];
+  const ring=(cx,cut)=>{
+    const R=10,r=7,N=42;
+    const ao=Math.acos(Math.min(1,cut/R)), ai=Math.acos(Math.min(1,cut/r));
+    const pts=[];
+    for(let i=0;i<=N;i++){
+      const a=ao+(Math.PI*2-2*ao)*i/N;
+      pts.push(P(cx+R*Math.cos(a), 10+R*Math.sin(a)));
+    }
+    for(let i=0;i<=N;i++){
+      const a=(Math.PI*2-ai)+(ai-(Math.PI*2-ai))*i/N;
+      pts.push(P(cx+r*Math.cos(a), 10+r*Math.sin(a)));
+    }
+    return `<path d="${pts.map((pt,i)=>(i?"L":"M")+px(pt[0])+" "+px(pt[1])).join(" ")} Z" fill="${INK}" fill-rule="evenodd"/>`;
+  };
+  let s=ring(10,1.07)+ring(27,1);
+  const x1=27-Math.sqrt(100-2.25), x2=26, y1=8.5, y2=11.5;
+  const q=[P(x1,y2),P(x2,y2),P(x2,y1),P(x1,y1)];
+  s+=`<path d="M ${q.map(pt=>px(pt[0])+" "+px(pt[1])).join(" L ")} Z" fill="${INK}"/>`;
+  return s;
+}
+function nameplateModel(p,c){
+  const co=c||{};
+  const icc=String((p.shortCircuitCurrent||(p.dbo&&p.dbo.icc)||"")).trim();
+  const ik=String(p.ikRating||"").trim();
+  const wkg=num(p.weightKg);
+  const weight=(wkg!=null&&wkg>30)?(String(wkg).replace(".",",")+" kg"):"";
+  const ip=dboIp(p)||"doplň";
+  const rows=[
+    ["Un", dboUn(p), "fn", dboFreq(p)],
+    ["InA", dboIna(p)||"—", "RDF", dboRdfText(p)||"—"]
+  ];
+  if(icc)rows.push(["Krytí", ip, "Icc", icc]);
+  else if(ik)rows.push(["Krytí", ip, "IK", ik]);
+  else rows.push(["Krytí", ip, "", ""]);
+  if(weight&&ik&&icc){
+    rows.push(["Soustava", dboSystem(p), "IK", ik]);
+    rows.push(["Hmotnost", weight, "", ""]);
+  }else if(weight)rows.push(["Soustava", dboSystem(p), "Hmotnost", weight]);
+  else if(ik&&icc)rows.push(["Soustava", dboSystem(p), "IK", ik]);
+  else rows.push(["Soustava", dboSystem(p), "", ""]);
+  return {
+    box:nameplateBox(p),
+    firm:(co.name||"").trim(),
+    logo:co.logo||"",
+    address:(co.address||"").trim(),
+    ico:(co.ico||"").trim(),
+    phone:(co.phone||"").trim(),
+    ident:[
+      ["Označení", p.name||"—"],
+      ["Výrobní číslo", p.serialNumber||"—"],
+      ["Datum výroby", fmtDate(p.productionDate)||"—"],
+      ["Norma", dboStandardLabel(p)]
+    ],
+    rows:rows.filter(r=>r[0])
+  };
+}
+function drawNameplateAt(x,y,m){
+  const W=m.box.w,H=m.box.h;
+  const inset=1.15, pad=3.5;
+  const L=x+inset+pad, R=x+W-inset-pad, T=y+inset+pad, B=y+H-inset-pad;
+  const pitch=H>=70?3.55:3.2;
+  const lab=2.55, val=2.75;
+  let s=`<rect x="${px(x)}" y="${px(y)}" width="${px(W)}" height="${px(H)}" fill="#fff" stroke="${INK}" stroke-width="0.35" stroke-dasharray="1.15 0.75"/>`;
+  s+=`<rect x="${px(x+inset)}" y="${px(y+inset)}" width="${px(W-2*inset)}" height="${px(H-2*inset)}" fill="#fff" stroke="${INK}" stroke-width="0.28"/>`;
+  const ceH=7, ceW=ceH*28/20;
+  s+=ceMark(R-ceW, T, ceH);
+  const textR=R-ceW-1.8;
+  const textW=Math.max(20, textR-L);
+  let yy=T;
+  if(m.logo){
+    s+=`<image x="${px(L)}" y="${px(T)}" width="14" height="7" preserveAspectRatio="xMidYMid meet" href="${m.logo}" xlink:href="${m.logo}"/>`;
+    yy=T+8.1;
+  }else{
+    const name=fitLine(m.firm||"Doplň název firmy", textW, 3.45, 2.5, true);
+    s+=tx(L, T+3.15, name.s, name.t, {bold:true});
+    yy=T+4.35;
+  }
+  const addr=wrapLines(m.address||"doplň poštovní adresu", textW, 2.36, false).slice(0,2);
+  addr.forEach(line=>{yy+=2.55; s+=tx(L, yy, 2.36, line, {fill:"#222"});});
+  const bits=[];
+  if(m.ico)bits.push("IČO "+m.ico);
+  if(m.phone)bits.push("tel. "+m.phone);
+  const meta=bits.join(" · ")||"doplň IČO a telefon";
+  yy+=2.6;
+  const metaFit=fitLine(meta, textW, 2.36, 1.9, false);
+  s+=tx(L, yy, metaFit.s, metaFit.t, {fill:"#222"});
+  const ruleY=Math.max(yy+1.35, T+ceH+1.15);
+  s+=ln(L, ruleY, R, ruleY, 0.28);
+  let by=ruleY+pitch+0.15;
+  const labelW=H>=70?24:22;
+  m.ident.forEach(pair=>{
+    if(by>B-1.2)return;
+    s+=tx(L, by, lab, pair[0], {fill:"#333"});
+    const fit=fitLine(String(pair[1]), R-L-labelW-1, val, 2.05, true);
+    s+=tx(L+labelW, by, fit.s, fit.t, {bold:true});
+    by+=pitch;
+  });
+  by+=0.85;
+  s+=ln(L, by-pitch*0.55, R, by-pitch*0.55, 0.18);
+  const gap=3.2;
+  const colW=(R-L-gap)/2;
+  m.rows.forEach(row=>{
+    if(by>B-0.8)return;
+    const cells=[[row[0], row[1]], [row[2], row[3]]].filter(c=>c[0]);
+    cells.forEach((c,i)=>{
+      const cx=L+i*(colW+gap);
+      s+=tx(cx, by, lab, c[0], {fill:"#333"});
+      const lw=textWidth(c[0], lab, false)+1.15;
+      const fit=fitLine(String(c[1]||"—"), Math.max(8, colW-lw), val, 2.0, true);
+      s+=tx(cx+lw, by, fit.s, fit.t, {bold:true});
+    });
+    by+=pitch;
+  });
+  return s;
+}
+function nameplateLabelSvg(p,company){
+  const m=nameplateModel(p, company||db.company||{});
+  const inner=drawNameplateAt(0,0,m);
+  return {w:m.box.w, h:m.box.h, svg:svgDoc(m.box.w, m.box.h, inner)};
+}
+function nameplateSheetRows(m){
+  const rows=[
+    ["Název firmy", m.firm||"doplň"],
+    ["Adresa", m.address||"doplň"],
+    ["IČO", m.ico||"—"],
+    ["Telefon", m.phone||"—"]
+  ];
+  m.ident.forEach(pair=>rows.push(pair));
+  m.rows.forEach(row=>{
+    rows.push([row[0], row[1]||"—"]);
+    if(row[2])rows.push([row[2], row[3]||"—"]);
+  });
+  rows.push(["Rozměr štítku", m.box.label]);
+  return rows;
 }
 function nameplateItems(p){
   const W=210,H=297,area=drawingArea(W,H);
-  const d=nameplateData(p,db.company||{});
+  const m=nameplateModel(p, db.company||{});
   const nodes=[];
-  nodes.push({h:68,draw:y=>{
-    const x=area.left,Y=y,LW=90,LH=60;
-    const cid="np"+(_svgN++);
-    let s=`<defs><clipPath id="${cid}"><rect x="${px(x)}" y="${px(Y)}" width="${LW}" height="${LH}"/></clipPath></defs>`;
-    s+=`<rect x="${px(x)}" y="${px(Y)}" width="${LW}" height="${LH}" fill="#fff" stroke="${INK}" stroke-width="0.45" stroke-dasharray="1.3 0.9"/>`;
-    s+=`<g clip-path="url(#${cid})">`;
-    let yy=Y+5,tx0=x+3;
-    if(d.logo){s+=`<image x="${px(x+3)}" y="${px(Y+3)}" width="10" height="8" preserveAspectRatio="xMidYMid meet" href="${d.logo}" xlink:href="${d.logo}"/>`;tx0=x+15;}
-    const firm=wrapLines(d.firm||"Výrobce",LW-(tx0-x)-16,3,true).slice(0,2);
-    firm.forEach((line,i)=>{s+=tx(tx0,Y+7+i*3.4,3,line,{bold:true});});
-    s+=tx(x+LW-3.2,Y+7.2,4.4,"CE",{bold:true,anchor:"end"});
-    yy=Y+8+firm.length*3.4+2;
-    s+=ln(x+3,yy,x+LW-3,yy,0.3);yy+=4;
-    const tables=[...d.vyrobce,...d.ident,...d.params];
-    for(const r of tables){
-      if(yy>Y+LH-3)break;
-      s+=tx(x+3,yy,2.15,r.label,{fill:"#333"});
-      const val=fitLine(String(r.value),LW*0.58,2.15,1.6,true);
-      s+=tx(x+3+LW*0.38,yy,val.s,val.t,{bold:true});
-      yy+=3.3;
-    }
-    s+=`</g>`;
-    const note=wrapLines("Štítek 90 × 60 mm je vlevo, čárkovaně k vystřižení. Úplné údaje jsou vedle a pod ním, nic se neschovává jen ve štítku.",area.right-area.left-96,2.3,false);
-    note.forEach((line,i)=>{s+=tx(area.left+96,y+6+i*3.2,2.3,line);});
+  const note="Štítek "+m.box.label+" je nahoře, čárkovaný rámeček je ořez. Tiskni ho na odolnou samolepicí fólii, ne na papír, v měřítku 100 %.";
+  const noteLines=wrapLines(note, area.right-area.left, 2.35, false);
+  const noteH=noteLines.length*3.05+5;
+  nodes.push({h:m.box.h+noteH, draw:y=>{
+    let s=drawNameplateAt(area.left, y, m);
+    noteLines.forEach((line,i)=>{s+=tx(area.left, y+m.box.h+4.2+i*3.05, 2.35, line);});
     return s;
   }});
   const width=area.right-area.left;
-  const cols=[{label:"Údaj",w:52},{label:"Hodnota",w:width-52}];
-  const all=[...d.vyrobce,...d.ident,...d.params];
+  const cols=[{label:"Údaj",w:42},{label:"Hodnota",w:width-42}];
+  const all=nameplateSheetRows(m);
   nodes.push({h:8,draw:y=>tx(area.left,y+5,2.7,"Údaje štítku",{bold:true})});
   nodes.push({h:7.4,draw:y=>tableHeader(area,cols,y)});
-  if(!all.length)nodes.push({h:8,draw:y=>tx(area.left,y+4,2.6,"Ve štítku zatím nejsou vyplněné údaje. Doplní se v Nastavení rozvaděče.")});
   for(const r of all){
-    const cells=[r.label,String(r.value)];
-    const h=rowHeight(cols,cells);
-    nodes.push({h,draw:y=>tableRow(area,cols,cells,y,h)});
+    const cells=[r[0], String(r[1])];
+    const hh=rowHeight(cols,cells);
+    nodes.push({h:hh,draw:y=>tableRow(area,cols,cells,y,hh)});
   }
   nodes.push(disclaimerNode(area));
   return packFlow("Výrobní štítek",W,H,{h:0.2,draw:()=>""},nodes);
@@ -2290,7 +2437,7 @@ window.addEventListener("storage",e=>{
 });
 window.addEventListener("pagehide",()=>{if(!storeReady||!db)return;try{localStorage.setItem(STORE_KEY,JSON.stringify(db));}catch(e){}});
 bootStore();
-window.__rozvadec={get db(){return db;},ui,render,mutate,arrange,computed,buildSheets,DOCS,pagesToPdf,panelPdf,docAll,docDbo,docSingleLine,docRail,docCircuits,docBom,docNameplate,docInterface,docHeating,docRoutine,docDeclaration,designate,importJsonText,dbJsonBlob,getPanel,demoPanel,autoDesign,addPreset,dropEntry,railRows,bootStore};
+window.__rozvadec={get db(){return db;},ui,render,mutate,arrange,computed,buildSheets,DOCS,pagesToPdf,panelPdf,docAll,docDbo,docSingleLine,docRail,docCircuits,docBom,docNameplate,nameplateLabelSvg,docInterface,docHeating,docRoutine,docDeclaration,designate,importJsonText,dbJsonBlob,getPanel,demoPanel,autoDesign,addPreset,dropEntry,railRows,bootStore};
 </script>
 </body>
 </html>
