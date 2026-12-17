@@ -2284,7 +2284,10 @@ async function exportAll(){
   let boards=null;
   try{ boards=await GCHZLib.getKv("board-db"); }catch(e){}
   if(!boards){ try{ boards=JSON.parse(localStorage.getItem("rozvadec-editor-v1")||"null"); }catch(e){} }
-  const data={app:"gch-zakreslovac", v:2, exportedAt:new Date().toISOString(), plans, boards};
+  let dboCatalogs=null;
+  try{ dboCatalogs=await GCHZLib.getKv("dbo-catalogs"); }catch(e){}
+  if(!dboCatalogs){ try{ dboCatalogs=JSON.parse(localStorage.getItem("gchz-dbo-catalogs")||"null"); }catch(e){} }
+  const data={app:"gch-zakreslovac", v:2, exportedAt:new Date().toISOString(), plans, boards, dboCatalogs};
   const file=new File([JSON.stringify(data)], "zakreslovac-zaloha.json", {type:"application/json"});
   await shareOrDownload([file]);
 }
@@ -2304,6 +2307,11 @@ async function importLibraryText(text){
       const merged=mergeBoardsLoose(cur, d.boards);
       await GCHZLib.setKv("board-db", merged);
       try{ localStorage.setItem("rozvadec-editor-v1", JSON.stringify(merged)); }catch(e){}
+      try{ if(boardFrame.contentWindow) boardFrame.contentWindow.postMessage({type:"gchz-reload"}, "*"); }catch(e){}
+    }
+    if(d.dboCatalogs){
+      try{ await GCHZLib.setKv("dbo-catalogs", d.dboCatalogs); }catch(e){}
+      try{ localStorage.setItem("gchz-dbo-catalogs", JSON.stringify(d.dboCatalogs)); }catch(e){}
       try{ if(boardFrame.contentWindow) boardFrame.contentWindow.postMessage({type:"gchz-reload"}, "*"); }catch(e){}
     }
     const rec=await GCHZLib.getPlan(activePlanId);

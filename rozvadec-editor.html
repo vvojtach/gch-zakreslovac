@@ -81,6 +81,11 @@ table.tbl .c{text-align:center}
 .alert{padding:9px 12px;border-radius:8px;font-size:12px;margin-bottom:10px}
 .alert.ok{background:#ecf8f0;color:#166534;border:1px solid #bfe5cc}
 .alert.err{background:#fdf0f0;color:#991b1b;border:1px solid #f4c3c3}
+.verdict{display:inline-block;padding:8px 12px;border-radius:8px;font-weight:700;font-size:14px}
+.verdict.ok{background:#ecf8f0;color:#166534;border:1px solid #bfe5cc}
+.verdict.bad{background:#fdf0f0;color:#991b1b;border:1px solid #f4c3c3}
+.verdict.incomplete{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}
+tr.miss td{background:#fff7ed}
 .back{color:var(--muted);text-decoration:none;font-size:12px;cursor:pointer;background:none;border:0;padding:0}
 .back:hover{color:var(--text)}
 dl.sum{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
@@ -166,6 +171,7 @@ ul.warn li{margin-bottom:4px}
 <div class="toast" id="toast"></div>
 <div id="printArea"></div>
 <script src="library.js"></script>
+<script src="dbo.js"></script>
 <script>
 "use strict";
 /* ===== pomocné ===== */
@@ -500,16 +506,29 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&$("#modalBg").classList.contains("open"))closeModal();
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"")){e.preventDefault();undo();}
 });
+function deviceOptionsHtml(selected,filter){
+  const list=window.GCHZDbo?GCHZDbo.allDevices().filter(filter||function(){return true;}):[];
+  const groups={};
+  list.forEach(function(d){const k=d.family||"Ostatní";(groups[k]||(groups[k]=[])).push(d);});
+  let html=`<option value="">— nevybráno —</option>`;
+  Object.keys(groups).sort().forEach(function(fam){
+    html+=`<optgroup label="${esc(fam)}">`;
+    groups[fam].forEach(function(d){html+=`<option value="${esc(d.id)}"${d.id===selected?" selected":""}>${esc(GCHZDbo.deviceLabel(d))}</option>`;});
+    html+=`</optgroup>`;
+  });
+  return html;
+}
 function fieldHtml(f,v){
   const id="f_"+f.name;
   let ctl;
-  if(f.type==="select")ctl=`<select id="${id}" name="${f.name}">${f.options.map(o=>`<option value="${esc(o.value)}"${String(o.value)===String(v==null?"":v)?" selected":""}>${esc(o.label)}</option>`).join("")}</select>`;
+  if(f.type==="devices")ctl=`<select id="${id}" name="${f.name}">${deviceOptionsHtml(v,f.filter)}</select>`;
+  else if(f.type==="select")ctl=`<select id="${id}" name="${f.name}">${f.options.map(o=>`<option value="${esc(o.value)}"${String(o.value)===String(v==null?"":v)?" selected":""}>${esc(o.label)}</option>`).join("")}</select>`;
   else if(f.type==="textarea")ctl=`<textarea id="${id}" name="${f.name}" placeholder="${esc(f.placeholder||"")}">${esc(v)}</textarea>`;
   else ctl=`<input id="${id}" name="${f.name}" type="${f.type||"text"}" ${f.type==="number"?'step="any"':""} value="${esc(v==null?"":v)}" placeholder="${esc(f.placeholder||"")}">`;
   return `<label class="field" data-f="${f.name}"><span>${esc(f.label)}</span>${ctl}${f.hint?`<small>${esc(f.hint)}</small>`:""}</label>`;
 }
 function readForm(root,fields){const v={};for(const f of fields){const el=root.querySelector(`[name="${f.name}"]`);if(el)v[f.name]=el.value;}return v;}
-function openForm({title,fields,values,onSubmit,onChange,layout,submitLabel}){
+function openForm({title,fields,values,onSubmit,onChange,layout,submitLabel,onReady}){
   const m=$("#modal");
   const body=layout?layout(f=>fieldHtml(fields.find(x=>x.name===f),values[f])):fields.map(f=>fieldHtml(f,values[f.name])).join("");
   m.innerHTML=`<h2>${esc(title)}</h2><form id="dlgForm" novalidate>${body}<div class="foot"><button type="button" class="btn" id="dlgCancel">Zrušit</button><button type="submit" class="btn primary">${esc(submitLabel||"Uložit")}</button></div></form>`;
@@ -524,6 +543,7 @@ function openForm({title,fields,values,onSubmit,onChange,layout,submitLabel}){
     if(bad)return;
     closeModal();onSubmit(v);
   };
+  if(onReady)onReady(form);
   const first=form.querySelector("input,select");if(first)setTimeout(()=>first.focus(),30);
 }
 function openConfirm(title,desc,onOk,okLabel){
@@ -552,6 +572,7 @@ function duplicatePanel(p){
     onSubmit:v=>{
       const c=normPanel(JSON.parse(JSON.stringify(getPanel(p.id)||p)));
       c.id=uid();c.name=v.name.trim();c.serialNumber="";
+      if(c.dbo)c.dbo=Object.assign({},c.dbo,{peOhm:"",risoMohm:"",meter:"",verifyDate:"",signature:""});
       c.createdAt=new Date().toISOString();c.updatedAt=c.createdAt;
       mutate(()=>{db.panels.push(c);ui.panelId=c.id;ui.tab="circuits";});
       toast("Kopie je uložená. Výrobní číslo je prázdné, ať se neplete s originálem.");
@@ -586,7 +607,7 @@ function renderList(){
 }
 
 /* ===== detail ===== */
-const TABS=[["circuits","Okruhy"],["groups","Chrániče"],["rail","DIN lišta"],["autoDesign","Auto-návrh"],["accessories","Příslušenství"],["summary","Souhrn"],["print","Tisk"],["settings","Nastavení"]];
+const TABS=[["circuits","Okruhy"],["groups","Chrániče"],["rail","DIN lišta"],["autoDesign","Auto-návrh"],["accessories","Příslušenství"],["summary","Souhrn"],["heating","Oteplení"],["dbo","DBO dokumentace"],["print","Tisk"],["settings","Nastavení"]];
 function renderDetail(p){
   $("#view").innerHTML=`<div style="display:flex;flex-direction:column;gap:12px">
     <div><button class="back" id="btnBack">← Zpět na rozvaděče</button></div>
@@ -599,7 +620,7 @@ function renderDetail(p){
   $("#btnDelPanel").onclick=()=>openConfirm("Smazat rozvaděč?","Rozvaděč „"+(p.name||"bez názvu")+"“ i všechny jeho obvody se smažou. Než stránku zavřeš, jde to vrátit tlačítkem Zpět.",()=>mutate(()=>{db.panels=db.panels.filter(x=>x.id!==p.id);ui.panelId=null;}));
   document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ui.tab=b.dataset.tab;ui.msg=null;render();});
   const body=$("#tabBody");
-  ({circuits:tabCircuits,groups:tabGroups,rail:tabRail,autoDesign:tabAuto,accessories:tabAccessories,summary:tabSummary,print:tabPrint,settings:tabSettings}[ui.tab]||tabCircuits)(p,body);
+  ({circuits:tabCircuits,groups:tabGroups,rail:tabRail,autoDesign:tabAuto,accessories:tabAccessories,summary:tabSummary,heating:tabHeating,dbo:tabDbo,print:tabPrint,settings:tabSettings}[ui.tab]||tabCircuits)(p,body);
 }
 function msgHtml(){if(!ui.msg)return"";return `<div class="alert ${ui.msg.kind||"ok"}">${esc(ui.msg.text)}</div>`;}
 
@@ -615,19 +636,22 @@ function circuitFields(p){
     {name:"cable",label:"Kabel",placeholder:"např. CYKY-J 3×2,5",hint:"Typ a průřez vyplň sám — vypíše se do schématu."},
     {name:"ratedCurrent",label:"Jmenovitý proud jističe (A)",type:"select",hint:"Přebije dopočet podle druhu okruhu (zásuvkový 16 A, světelný 10 A, spotřebič 16 A).",options:opt(CURRENTS,"— dopočítat —")},
     {name:"characteristic",label:"Charakteristika jističe",type:"select",options:opt(CHARS,"— dopočítat (B) —")},
-    {name:"item",label:"Přístroj (nepovinné)",placeholder:"výrobce / typ, objeví se v kusovníku"},
+    {name:"item",label:"Přístroj textem (nepovinné)",placeholder:"výrobce / typ, objeví se v kusovníku"},
+    {name:"deviceId",label:"Katalogová položka",type:"devices",filter:d=>d.kind==="mcb"||d.kind==="rcbo"||d.kind==="other",hint:"Pro výpočet oteplení. Prázdné pole doplní návrh podle typu a In."},
+    {name:"dboInlet",label:"Role v oteplení",type:"select",options:[{value:"",label:"Vývodový obvod (násobí se RDF)"},{value:"1",label:"Hlavní přívod (RDF 1,0)"}]},
     {name:"price",label:"Cena za kus v Kč (nepovinné)",type:"number"}
   ];
 }
-const circuitLayout=fh=>fh("name")+`<div class="grid3">${fh("kind")}${fh("phase")}${fh("protection")}</div><div class="grid2">${fh("groupId")}${fh("modules")}</div>${fh("cable")}<div class="grid2">${fh("ratedCurrent")}${fh("characteristic")}</div><div class="grid2">${fh("item")}${fh("price")}</div>`;
+const circuitLayout=fh=>fh("name")+`<div class="grid3">${fh("kind")}${fh("phase")}${fh("protection")}</div><div class="grid2">${fh("groupId")}${fh("modules")}</div>${fh("cable")}<div class="grid2">${fh("ratedCurrent")}${fh("characteristic")}</div>${fh("deviceId")}<div class="row" style="margin:-4px 0 8px"><button type="button" class="btn small" id="suggestDev">Navrhnout z katalogu</button></div><div class="grid2">${fh("dboInlet")}${fh("item")}</div>${fh("price")}`;
 function cleanCircuit(v){
   return{name:v.name.trim(),kind:v.kind,phase:v.phase,protection:v.protection,groupId:v.protection==="shared"&&v.groupId?v.groupId:null,
-    modules:Math.max(1,Math.round(num(v.modules,1))),cable:v.cable.trim(),ratedCurrent:v.ratedCurrent?+v.ratedCurrent:null,characteristic:v.characteristic||null,item:v.item.trim(),price:v.price===""?"":num(v.price,"")};
+    modules:Math.max(1,Math.round(num(v.modules,1))),cable:v.cable.trim(),ratedCurrent:v.ratedCurrent?+v.ratedCurrent:null,characteristic:v.characteristic||null,item:v.item.trim(),deviceId:v.deviceId||"",dboInlet:v.dboInlet==="1",price:v.price===""?"":num(v.price,"")};
 }
 function circuitDialog(p,c){
   const isNew=!c;
-  const values=c?{...c,groupId:c.groupId||"",ratedCurrent:c.ratedCurrent||"",characteristic:c.characteristic||""}:{name:"Nový okruh",kind:"zásuvkový",phase:"1",protection:"rcbo",groupId:"",modules:2,cable:"",ratedCurrent:"",characteristic:"",item:"",price:""};
+  const values=c?{...c,groupId:c.groupId||"",ratedCurrent:c.ratedCurrent||"",characteristic:c.characteristic||"",deviceId:c.deviceId||"",dboInlet:c.dboInlet?"1":""}:{name:"Nový okruh",kind:"zásuvkový",phase:"1",protection:"rcbo",groupId:"",modules:2,cable:"",ratedCurrent:"",characteristic:"",item:"",deviceId:"",dboInlet:"",price:""};
   openForm({title:isNew?"Přidat okruh":(c.name||"Okruh"),fields:circuitFields(p),values,layout:circuitLayout,
+    onReady:form=>{const b=form.querySelector("#suggestDev");if(!b)return;b.onclick=()=>{const v=readForm(form,circuitFields(p));const fake={kind:v.kind,phase:v.phase,protection:v.protection,modules:num(v.modules,1),ratedCurrent:v.ratedCurrent?+v.ratedCurrent:null,characteristic:v.characteristic||null};const d=window.GCHZDbo&&GCHZDbo.suggestCircuit(fake);const sel=form.querySelector("[name=deviceId]");if(d&&sel){sel.value=d.id;toast("Návrh: "+GCHZDbo.deviceLabel(d));}else toast("V katalogu není shoda. Vyber položku ručně, nebo ji přidej.");};},
     onChange:(name,v,set)=>{if(name==="phase"||name==="protection")set("modules",circuitModulesSuggest(v.phase,v.protection));if(name==="groupId"&&v.groupId)set("protection","shared");},
     onSubmit:v=>{
       const d=cleanCircuit(v);
@@ -660,18 +684,21 @@ function groupFields(){
     {name:"circuitCount",label:"Počet okruhů pod chráničem",type:"number",hint:"Informativní — appka na základě toho upozorní při přetížení chrániče."},
     {name:"ratedCurrent",label:"Jmenovitý proud chrániče (A)",type:"select",hint:"Přebije dopočet ve schématu.",options:opt(CURRENTS,"— dopočítat (40 A) —")},
     {name:"sensitivity",label:"Citlivost chrániče (A)",type:"select",options:opt(SENS,"— dopočítat (0,03 A) —")},
-    {name:"item",label:"Přístroj (nepovinné)"},
+    {name:"item",label:"Přístroj textem (nepovinné)"},
+    {name:"deviceId",label:"Katalogová položka",type:"devices",filter:d=>d.kind==="rccb"||d.kind==="other",hint:"Proudový chránič pro výpočet oteplení."},
+    {name:"dboInlet",label:"Role v oteplení",type:"select",options:[{value:"",label:"Vývodový přístroj (násobí se RDF)"},{value:"1",label:"Přívodní chránič (RDF 1,0)"}]},
     {name:"price",label:"Cena za kus v Kč (nepovinné)",type:"number"}
   ];
 }
-const groupLayout=fh=>fh("name")+`<div class="grid2">${fh("phase")}${fh("modules")}</div>${fh("circuitCount")}<div class="grid2">${fh("ratedCurrent")}${fh("sensitivity")}</div><div class="grid2">${fh("item")}${fh("price")}</div>`;
+const groupLayout=fh=>fh("name")+`<div class="grid2">${fh("phase")}${fh("modules")}</div>${fh("circuitCount")}<div class="grid2">${fh("ratedCurrent")}${fh("sensitivity")}</div>${fh("deviceId")}<div class="row" style="margin:-4px 0 8px"><button type="button" class="btn small" id="suggestDev">Navrhnout z katalogu</button></div><div class="grid2">${fh("dboInlet")}${fh("item")}</div>${fh("price")}`;
 function groupDialog(p,g){
   const isNew=!g;
-  const values=g?{...g,ratedCurrent:g.ratedCurrent||"",sensitivity:g.sensitivity||""}:{name:"Chránič",phase:"1",modules:2,circuitCount:0,ratedCurrent:"",sensitivity:"",item:"",price:""};
+  const values=g?{...g,ratedCurrent:g.ratedCurrent||"",sensitivity:g.sensitivity||"",deviceId:g.deviceId||"",dboInlet:g.dboInlet?"1":""}:{name:"Chránič",phase:"1",modules:2,circuitCount:0,ratedCurrent:"",sensitivity:"",item:"",deviceId:"",dboInlet:"",price:""};
   openForm({title:isNew?"Přidat sdílený chránič":(g.name||"Chránič"),fields:groupFields(),values,layout:groupLayout,
+    onReady:form=>{const b=form.querySelector("#suggestDev");if(!b)return;b.onclick=()=>{const v=readForm(form,groupFields());const fake={phase:v.phase,ratedCurrent:v.ratedCurrent?+v.ratedCurrent:null,sensitivity:v.sensitivity||null};const d=window.GCHZDbo&&GCHZDbo.suggestGroup(fake);const sel=form.querySelector("[name=deviceId]");if(d&&sel){sel.value=d.id;toast("Návrh: "+GCHZDbo.deviceLabel(d));}else toast("V katalogu není shoda. Vyber položku ručně, nebo ji přidej.");};},
     onChange:(name,v,set)=>{if(name==="phase")set("modules",v.phase==="3"?4:2);},
     onSubmit:v=>{
-      const d={name:v.name.trim(),phase:v.phase,modules:Math.max(1,Math.round(num(v.modules,2))),circuitCount:Math.max(0,Math.round(num(v.circuitCount,0))),ratedCurrent:v.ratedCurrent?+v.ratedCurrent:null,sensitivity:v.sensitivity||null,item:v.item.trim(),price:v.price===""?"":num(v.price,"")};
+      const d={name:v.name.trim(),phase:v.phase,modules:Math.max(1,Math.round(num(v.modules,2))),circuitCount:Math.max(0,Math.round(num(v.circuitCount,0))),ratedCurrent:v.ratedCurrent?+v.ratedCurrent:null,sensitivity:v.sensitivity||null,item:v.item.trim(),deviceId:v.deviceId||"",dboInlet:v.dboInlet==="1",price:v.price===""?"":num(v.price,"")};
       mutate(pp=>{if(isNew){const ng={id:uid(),...d};pp.groups.push(ng);addLayoutFor(pp,"group",ng.id);}else{Object.assign(pp.groups.find(x=>x.id===g.id),d);fixOverlaps(pp);}});
     }});
 }
@@ -768,7 +795,7 @@ function tabSummary(p,el){
    <div><dt>S rezervou (${fmtNum(num(p.reserveMargin))} %)</dt><dd>${k.modules.withReserve}</dd></div>
    <div><dt>Doporučená skříň</dt><dd>${p.enclosureName?esc(p.enclosureName)+" · ":""}min. ${k.modules.withReserve} modulů<div class="hint" style="font-weight:400">Katalog skříní tu není — vyber skříň s aspoň ${k.modules.withReserve} moduly. Aktuálně ${rows.length} ${rows.length===1?"lišta":rows.length<5?"lišty":"lišt"}, celkem ${k.modules.railCap} modulů na lištách.</div></dd></div>
    ${k.hasPrices?`<div><dt>Cena materiálu (vč. skříně)</dt><dd>${money(k.material)}<div class="hint" style="font-weight:400">Jen z cen, které jsi zadal.</div></dd></div>`:""}
-  </dl><p class="hint" style="margin-top:12px">Toto je jen orientační přehled — tepelné dimenzování rozvaděče (ČSN EN 61439) u větších/komerčních rozvaděčů ověř samostatně.</p></div>
+  </dl><p class="hint" style="margin-top:12px">Orientační přehled modulů. Ztrátový výkon skříně se ověřuje na záložce Oteplení. Aplikace je pomůcka, odpovědnost za návrh nese výrobce rozvaděče.</p></div>
   <div class="card"><h3>⚠ Kontrola úplnosti</h3>${k.warnings.length?`<ul class="warn">${k.warnings.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:`<p class="muted" style="margin:0">Žádná upozornění.</p>`}</div>`;
 }
 
@@ -781,12 +808,14 @@ function settingsFields(){
     {name:"phases",label:"Fáze rozvaděče",type:"select",options:[{value:"1",label:"1F"},{value:"3",label:"3F"}]},
     {name:"reserveMargin",label:"Rezerva (%)",type:"number",hint:"Kolik % volné kapacity navíc appka přidá k doporučené skříni."},
     {name:"mainModules",label:"Hlavní jistič / HDO (moduly)",type:"number"},
-    {name:"mainItem",label:"Hlavní jistič / HDO — položka (nepovinné)"},
+    {name:"mainItem",label:"Hlavní jistič / HDO — text položky (nepovinné)"},
+    {name:"mainDeviceId",label:"Hlavní vypínač v katalogu",type:"devices",filter:d=>d.kind==="mcb"||d.kind==="other",hint:"Ztrátový výkon hlavního přívodu, RDF 1,0. Návrh doplní záložka Oteplení."},
     {name:"mainRatedCurrent",label:"Jmenovitý proud hlavního vypínače (A)",type:"select",hint:"Vypíše se ve schématu u Q01. Bez vyplnění zůstane místo prázdné.",options:opt(CURRENTS,"— nevyplněno —")},
     {name:"mainCable",label:"Přívodní kabel",hint:"Typ a průřez, jak se vypíše do schématu.",placeholder:"např. CYKY-J 5×10"},
     {name:"mainPrice",label:"Hlavní jistič — cena v Kč (nepovinné)",type:"number"},
     {name:"spdModules",label:"Přepěťová ochrana (moduly)",type:"number"},
-    {name:"spdItem",label:"Přepěťová ochrana — položka (nepovinné)"},
+    {name:"spdItem",label:"Přepěťová ochrana — text položky (nepovinné)"},
+    {name:"spdDeviceId",label:"Přepěťová ochrana v katalogu",type:"devices",filter:function(){return true;},hint:"Do oteplení se počítá jen když je vybraná položka nebo ruční Pv. RDF 1,0."},
     {name:"spdPrice",label:"Přepěťová ochrana — cena v Kč (nepovinné)",type:"number"},
     {name:"enclosureName",label:"Skříň rozvaděče (nepovinné)",hint:"Prázdné = v souhrnu jen doporučený počet modulů. Vypíše se do schématu jako „rozvaděč typ“."},
     {name:"enclosurePrice",label:"Skříň — cena v Kč (nepovinné)",type:"number"},
@@ -811,9 +840,11 @@ function tabSettings(p,el){
   ${fh("name")}${fh("job")}
   <div class="grid2">${fh("phases")}${fh("reserveMargin")}</div>
   <div class="grid2">${fh("mainModules")}${fh("mainItem")}</div>
+  ${fh("mainDeviceId")}
   <div class="grid2">${fh("mainRatedCurrent")}${fh("mainCable")}</div>
   <div class="grid2">${fh("mainPrice")}<div></div></div>
   <div class="grid3">${fh("spdModules")}${fh("spdItem")}${fh("spdPrice")}</div>
+  ${fh("spdDeviceId")}
   <div class="grid2">${fh("enclosureName")}${fh("enclosurePrice")}</div>
   ${fh("otherModules")}
   <div class="grid3">${fh("feedSide")}${fh("outSide")}${fh("mountType")}</div>
@@ -1010,7 +1041,7 @@ function systemText(p){
 }
 function docMeta(p,title,sheet,sheets){
   const c=db.company||{};
-  return {title,sheet,sheets,panel:p.name||"Rozvaděč",job:p.job||"",company:c,system:systemText(p),ip:p.ipRating||"",mount:p.mountType||"",standard:p.standard||"61439-3",date:today(),serial:p.serialNumber||""};
+  return {title,sheet,sheets,panel:p.name||"Rozvaděč",job:p.job||"",company:c,system:systemText(p),ip:p.ipRating||"",mount:p.mountType||"",standard:"IEC "+(p.standard||"61439-3"),date:today(),serial:p.serialNumber||""};
 }
 function chromeSvg(w,h,meta){
   const id="f"+(_svgN++);
@@ -1687,14 +1718,26 @@ function railItems(p){
 }
 
 /* ----- výrobní štítek ----- */
+function dboHeat(p){return window.GCHZDbo?GCHZDbo.compute(p):null;}
+function dboIna(p){
+  if(p.ratedCurrent)return String(p.ratedCurrent);
+  if(p.mainRatedCurrent)return String(p.mainRatedCurrent).replace(/\s*A$/i,"")+" A";
+  return "";
+}
+function dboRdfText(p){
+  const h=dboHeat(p);
+  if(!h||!h.items.length)return "";
+  return String(h.rdf).replace(".",",");
+}
 function nameplateData(p,c){
   const nz=a=>a.filter(r=>String(r.value||"").trim()!=="");
   const vyk=p.standard==="61439-2";
   const co=c||{};
+  const dbo=window.GCHZDbo?GCHZDbo.normDbo(p.dbo):{};
   return {firm:(co.name||"").trim(),logo:co.logo||"",
     vyrobce:nz([{label:"Výrobce",value:co.name},{label:"IČO",value:co.ico},{label:"Adresa",value:co.address},{label:"Telefon",value:co.phone}]),
-    ident:nz([{label:"Výrobní číslo",value:p.serialNumber},{label:"Označení",value:p.name},{label:"Datum výroby",value:fmtDate(p.productionDate)},{label:"Norma",value:"ČSN EN "+(p.standard||"61439-3")}]),
-    params:nz([{label:"Jmenovité napětí Un",value:p.phases==="3"?"400/230 V":"230 V"},{label:"Jmenovitý kmitočet",value:"50 Hz"},{label:"Jmenovitý proud In",value:p.ratedCurrent},{label:"Soustava sítě",value:"TN-C-S"},{label:"Krytí IP",value:p.ipRating},{label:"Krytí IK",value:vyk?p.ikRating:""},{label:"Zkratová odolnost Icc",value:vyk?p.shortCircuitCurrent:""}])};
+    ident:nz([{label:"Výrobní číslo",value:p.serialNumber},{label:"Označení",value:p.name},{label:"Datum výroby",value:fmtDate(p.productionDate)},{label:"Norma",value:"ČSN EN IEC "+(p.standard||"61439-3")}]),
+    params:nz([{label:"Jmenovité napětí Un",value:dbo.un||(p.phases==="3"?"400/230 V":"230 V")},{label:"Jmenovitý kmitočet",value:dbo.freq||"50 Hz"},{label:"Jmenovitý proud InA",value:dboIna(p)},{label:"RDF",value:dboRdfText(p)},{label:"Soustava sítě",value:dbo.system||"TN-C-S"},{label:"Krytí IP",value:p.ipRating},{label:"Krytí IK",value:p.ikRating||(vyk?"":"")},{label:"Zkratová odolnost Icc",value:p.shortCircuitCurrent||dbo.icc||""}])};
 }
 function nameplateItems(p){
   const W=210,H=297,area=drawingArea(W,H);
@@ -1708,8 +1751,9 @@ function nameplateItems(p){
     s+=`<g clip-path="url(#${cid})">`;
     let yy=Y+5,tx0=x+3;
     if(d.logo){s+=`<image x="${px(x+3)}" y="${px(Y+3)}" width="10" height="8" preserveAspectRatio="xMidYMid meet" href="${d.logo}" xlink:href="${d.logo}"/>`;tx0=x+15;}
-    const firm=wrapLines(d.firm||"Výrobce",LW-(tx0-x)-4,3,true).slice(0,2);
+    const firm=wrapLines(d.firm||"Výrobce",LW-(tx0-x)-16,3,true).slice(0,2);
     firm.forEach((line,i)=>{s+=tx(tx0,Y+7+i*3.4,3,line,{bold:true});});
+    s+=tx(x+LW-3.2,Y+7.2,4.4,"CE",{bold:true,anchor:"end"});
     yy=Y+8+firm.length*3.4+2;
     s+=ln(x+3,yy,x+LW-3,yy,0.3);yy+=4;
     const tables=[...d.vyrobce,...d.ident,...d.params];
@@ -1736,6 +1780,7 @@ function nameplateItems(p){
     const h=rowHeight(cols,cells);
     nodes.push({h,draw:y=>tableRow(area,cols,cells,y,h)});
   }
+  nodes.push(disclaimerNode(area));
   return packFlow("Výrobní štítek",W,H,{h:0.2,draw:()=>""},nodes);
 }
 
@@ -1744,16 +1789,26 @@ function docRail(p){return compose(p,railItems(p));}
 function docCircuits(p){return compose(p,circuitItems(p));}
 function docBom(p){return compose(p,bomItems(p));}
 function docNameplate(p){return compose(p,nameplateItems(p));}
+function docInterface(p){return compose(p,interfaceItems(p));}
+function docHeating(p){return compose(p,heatingItems(p));}
+function docRoutine(p){return compose(p,routineItems(p));}
+function docDeclaration(p){return compose(p,declarationItems(p));}
+function docDbo(p){return compose(p,dboBundleItems(p));}
 function docAll(p){
-  return compose(p,[...sldItems(p),...railItems(p),...circuitItems(p),...bomItems(p),...nameplateItems(p)]);
+  return compose(p,[...sldItems(p),...railItems(p),...circuitItems(p),...bomItems(p),...nameplateItems(p),...interfaceItems(p),...heatingItems(p),...routineItems(p),...declarationItems(p)]);
 }
 const DOCS={
   all:{label:"Kompletní dokumentace",btn:"Kompletní dokumentace",fn:docAll,file:"dokumentace"},
+  dbo:{label:"DBO dokumentace",btn:"DBO dokumentace",fn:docDbo,file:"dbo"},
   singleLine:{label:"Jednopólové schéma",btn:"Jen schéma",fn:docSingleLine,file:"jednopolove-schema"},
   rail:{label:"Osazení DIN",btn:"Jen osazení",fn:docRail,file:"osazeni"},
   circuits:{label:"Rozpis vývodů",btn:"Jen rozpis vývodů",fn:docCircuits,file:"rozpis-vyvodu"},
   bom:{label:"Kusovník",btn:"Jen kusovník",fn:docBom,file:"kusovnik"},
-  nameplate:{label:"Výrobní štítek",btn:"Jen štítek",fn:docNameplate,file:"vyrobni-stitek"}
+  nameplate:{label:"Výrobní štítek",btn:"Jen štítek",fn:docNameplate,file:"vyrobni-stitek"},
+  interface:{label:"Charakteristika rozhraní",btn:"Charakteristika",fn:docInterface,file:"charakteristika"},
+  heating:{label:"Výpočet oteplení",btn:"Oteplení",fn:docHeating,file:"otepleni"},
+  routine:{label:"Kusové ověření",btn:"Kusové ověření",fn:docRoutine,file:"kusove-overeni"},
+  declaration:{label:"EU prohlášení o shodě",btn:"Prohlášení",fn:docDeclaration,file:"prohlaseni-o-shode"}
 };
 function printPages(pages){
   $("#printArea").innerHTML=pages.map(pg=>{
@@ -1829,14 +1884,17 @@ async function panelPdf(p){return pagesToPdf(docAll(p));}
 /* ===== soubory: export/import, stažení ===== */
 function download(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);}
 const isoDay=()=>new Date().toISOString().slice(0,10);
-function dbJsonBlob(){return new Blob([JSON.stringify({...db,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"});}
-function panelJsonBlob(p){return new Blob([JSON.stringify({format:"rozvadec-editor-panel",version:1,exportedAt:new Date().toISOString(),panel:p,company:db.company},null,2)],{type:"application/json"});}
+function catalogExtra(){return window.GCHZDbo?{dboCatalogs:GCHZDbo.exportPayload()}:{};}
+function dbJsonBlob(){return new Blob([JSON.stringify({...db,...catalogExtra(),exportedAt:new Date().toISOString()},null,2)],{type:"application/json"});}
+function panelJsonBlob(p){return new Blob([JSON.stringify({format:"rozvadec-editor-panel",version:1,exportedAt:new Date().toISOString(),panel:p,company:db.company,...catalogExtra()},null,2)],{type:"application/json"});}
 $("#btnExport").onclick=()=>{download("rozvadece-zaloha-"+isoDay()+".json",dbJsonBlob());toast("Záloha stažena ("+db.panels.length+" rozvaděčů).");};
 $("#btnImport").onclick=()=>$("#fileImport").click();
 $("#fileImport").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-  try{importJsonText(await f.text());}catch(err){alert("Soubor se nepodařilo načíst: "+err.message);}};
-function importJsonText(text){
-  const d=normDb(JSON.parse(text));
+  try{await importJsonText(await f.text());}catch(err){alert("Soubor se nepodařilo načíst: "+err.message);}};
+async function importJsonText(text){
+  const raw=JSON.parse(text);
+  if(raw&&raw.dboCatalogs&&window.GCHZDbo){try{await GCHZDbo.importPayload(raw.dboCatalogs);}catch(e){}}
+  const d=normDb(raw);
   if(!d||!d.panels.length)throw new Error("V souboru nejsou žádné rozvaděče z této aplikace.");
   mutate(()=>{
     for(const p of d.panels){const i=db.panels.findIndex(x=>x.id===p.id);if(i>=0)db.panels[i]=p;else db.panels.push(p);}
@@ -1910,9 +1968,285 @@ function demoPanel(){
   arrange(p);return p;
 }
 
+/* ===== DBO: oteplení, dokumentace, katalogy ===== */
+function disclaimerNode(area){
+  const text=window.GCHZDbo?GCHZDbo.DISCLAIMER:"Aplikace je pomůcka. Odpovědnost za správnost nese výrobce rozvaděče.";
+  const lines=wrapLines(text,area.right-area.left,2.15,false);
+  return {h:lines.length*2.8+2,draw:y=>lines.map((line,i)=>tx(area.left,y+2.6+i*2.8,2.15,line,{fill:"#444"})).join("")};
+}
+function patchDbo(fn){
+  mutate(pp=>{const d=GCHZDbo.normDbo(pp.dbo);fn(d,pp);pp.dbo=d;});
+}
+function verdictHtml(h){
+  const map={ok:["ok","VYHOVUJE"],bad:["bad","NEVYHOVUJE"],incomplete:["incomplete","NELZE POSOUDIT"]};
+  const v=map[h.status]||map.incomplete;
+  return `<div class="verdict ${v[0]}">${v[1]}</div>`;
+}
+function tabHeating(p,el){
+  if(!window.GCHZDbo){el.innerHTML=`<div class="alert err">Výpočet oteplení se nenačetl. Obnov stránku.</div>`;return;}
+  const h=GCHZDbo.compute(p);
+  const encs=GCHZDbo.allEnclosures();
+  const dbo=h.dbo;
+  const encOpts=`<option value="">— vyber skříň —</option>`+encs.map(e=>`<option value="${esc(e.id)}"${e.id===dbo.enclosureId?" selected":""}>${esc(GCHZDbo.enclosureLabel(e))}</option>`).join("");
+  const src=h.enclosure?(h.enclosure.source+(h.enclosure.deltaT?" Podmínka ΔT: "+h.enclosure.deltaT+".":"")+(h.enclosure.note?" "+h.enclosure.note:"")):"";
+  const pvWarn=h.enclosure&&h.enclosure.pvMax==null;
+  el.innerHTML=`<div class="card"><h3>Ověření oteplení</h3>
+  <p class="muted" style="margin:0 0 10px">Celková ztráta = (součet Pv vývodových přístrojů × RDF + součet Pv hlavních přívodních) × (1 + rezerva). Musí vyjít nejvýše Pv,max skříně. Hlavní vypínač a přívodní chránič mají RDF 1,0. RDF vývodů se bere z počtu vývodových obvodů a jde přepsat.</p>
+  <div class="field"><span>Skříň z katalogu</span><select id="encPick">${encOpts}</select>
+  <small>${src?esc(src):"Hodnota Pv,max je z katalogového listu výrobce. Když v listu není, pole zůstane prázdné."}</small></div>
+  ${pvWarn?`<div class="alert err">U vybrané skříně není Pv,max. Doplň ho z katalogového listu do pole níž, jinak výpočet neprojde.</div>`:""}
+  <div class="grid3">
+    <label class="field"><span>Vlastní Pv,max [W]</span><input id="pvManual" value="${esc(dbo.pvMaxManual)}" placeholder="přebije katalog, nebo doplní prázdnou skříň"><small>Nech prázdné, pokud platí katalog.</small></label>
+    <label class="field"><span>RDF vývodů</span><input id="rdfManual" value="${esc(dbo.rdfManual)}" placeholder="${String(h.rdfAuto).replace(".",",")}"><small>Prázdné = dopočet ${String(h.rdfAuto).replace(".",",")} z ${h.outCount} vývodových obvodů (1 → 1,0; 2–3 → 0,8; 4–5 → 0,7; 6–9 → 0,6; 10 a víc → 0,5).</small></label>
+    <label class="field"><span>Rezerva</span><select id="reserveMode"><option value="pct"${dbo.reserveMode!=="w"?" selected":""}>procenta ztrát přístrojů</option><option value="w"${dbo.reserveMode==="w"?" selected":""}>pevný příplatek ve W</option></select><small>Výchozí rezerva na vnitřní vodiče a svorky je 15 %.</small></label>
+  </div>
+  <div class="grid2">
+    <label class="field"><span>Rezerva [%]</span><input id="reservePct" value="${esc(dbo.reservePct)}"></label>
+    <label class="field"><span>Rezerva [W]</span><input id="reserveW" value="${esc(dbo.reserveW)}" placeholder="jen při režimu ve W"></label>
+  </div>
+  <div class="row" style="margin-bottom:8px"><button class="btn" id="btnSuggestAll">Doplnit chybějící přístroje z katalogu</button><button class="btn" id="btnHeatPdf">Stáhnout list oteplení (PDF)</button></div>
+  <div style="margin:8px 0">${verdictHtml(h)} <span class="muted">vývodové obvody: ${h.outCount} · RDF ${String(h.rdf).replace(".",",")}${h.rdfIsManual?" (ručně)":" (dopočet)"} · základ ${esc(GCHZDbo.fmtW(h.base))} · rezerva ${esc(GCHZDbo.fmtW(h.reserveAdd))} · celkem ${esc(GCHZDbo.fmtW(h.total))} · Pv,max ${h.pvMax==null?"chybí":esc(GCHZDbo.fmtW(h.pvMax))}</span></div>
+  ${h.reasons.length?`<ul class="warn">${h.reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`:""}
+  <div style="overflow:auto;margin-top:8px"><table class="tbl"><thead><tr><th>Položka</th><th>Role</th><th>Katalog / Pv</th><th class="r">Pv</th><th class="r">Podíl</th></tr></thead><tbody>
+  ${h.items.length?h.items.map(it=>{
+    const role=it.fixedRole?`<span class="hint">přívod · RDF 1,0</span>`:`<select data-role="${esc(it.key)}"><option value="out"${it.role==="out"?" selected":""}>vývod</option><option value="in"${it.role==="in"?" selected":""}>přívod</option></select>`;
+    return `<tr class="${it.missing?"miss":""}"><td><b>${esc(it.name)}</b><div class="hint">${esc(it.deviceText||"bez katalogové položky")}</div></td><td>${role}</td><td><input data-pv="${esc(it.key)}" value="${esc(dbo.manual[it.key]||"")}" placeholder="${it.missing?"doplň Pv ve W":"ruční Pv přebije katalog"}" style="height:28px;border:1px solid var(--border);border-radius:6px;padding:0 8px;width:100%"></td><td class="r">${it.pv==null?"chybí":esc(GCHZDbo.fmtW(it.pv))}</td><td class="r">${it.contribution==null?"—":esc(GCHZDbo.fmtW(it.contribution))}</td></tr>`;
+  }).join(""):`<tr><td colspan="5" class="empty">Zatím tu není co sčítat. Přidej okruhy a hlavní vypínač.</td></tr>`}
+  </tbody></table></div>
+  <p class="hint" style="margin-top:8px">Přívodní chránič přepni na „přívod“, ať se jeho Pv nenásobí RDF. Vývodové jističe nech jako vývod. ${esc(GCHZDbo.DISCLAIMER)}</p></div>`;
+  $("#encPick").onchange=()=>{const id=$("#encPick").value;patchDbo((d,pp)=>{d.enclosureId=id;const e=GCHZDbo.enclosureById(id);if(e){pp.enclosureName=[e.maker,e.series,e.type].filter(Boolean).join(" ");if(!pp.ipRating&&e.ip)pp.ipRating=e.ip;if(!pp.ikRating&&e.ik)pp.ikRating=e.ik;}});};
+  $("#pvManual").onchange=()=>patchDbo(d=>{d.pvMaxManual=$("#pvManual").value.trim();});
+  $("#rdfManual").onchange=()=>patchDbo(d=>{d.rdfManual=$("#rdfManual").value.trim();});
+  $("#reserveMode").onchange=()=>patchDbo(d=>{d.reserveMode=$("#reserveMode").value;});
+  $("#reservePct").onchange=()=>patchDbo(d=>{d.reservePct=$("#reservePct").value.trim();});
+  $("#reserveW").onchange=()=>patchDbo(d=>{d.reserveW=$("#reserveW").value.trim();});
+  el.querySelectorAll("[data-role]").forEach(sel=>sel.onchange=()=>{const key=sel.dataset.role;const inlet=sel.value==="in";mutate(pp=>{if(key.indexOf("c:")===0){const c=pp.circuits.find(x=>x.id===key.slice(2));if(c)c.dboInlet=inlet;}if(key.indexOf("g:")===0){const g=pp.groups.find(x=>x.id===key.slice(2));if(g)g.dboInlet=inlet;}});});
+  el.querySelectorAll("[data-pv]").forEach(inp=>inp.onchange=()=>{const key=inp.dataset.pv;const v=inp.value.trim();patchDbo(d=>{if(v)d.manual[key]=v;else delete d.manual[key];});});
+  $("#btnSuggestAll").onclick=()=>mutate(pp=>{const n=GCHZDbo.applySuggestions(pp);toast(n?("Doplněno položek: "+n+"."):"Katalog už nemá další jednoznačný návrh.");});
+  $("#btnHeatPdf").onclick=async()=>{try{download((slug(p.name)||"rozvadec")+"-otepleni.pdf",await pagesToPdf(docHeating(p)));}catch(e){alert("PDF se nepodařilo vytvořit: "+e.message);}};
+}
+function checkOptions(val){
+  return [["ok","vyhovuje"],["nok","nevyhovuje"],["", "neposuzováno"]].map(o=>`<option value="${o[0]}"${String(val||"")===o[0]?" selected":""}>${o[1]}</option>`).join("");
+}
+function tabDbo(p,el){
+  if(!window.GCHZDbo){el.innerHTML=`<div class="alert err">Modul dokumentace se nenačetl.</div>`;return;}
+  const dbo=GCHZDbo.normDbo(p.dbo);
+  const h=GCHZDbo.compute(p);
+  const checks=GCHZDbo.CHECKS.map(c=>`<label class="field"><span>${esc(c[1])}</span><select data-check="${c[0]}">${checkOptions(dbo.checks[c[0]])}</select></label>`).join("");
+  el.innerHTML=`<div class="card"><h3>DBO dokumentace</h3>
+  <p class="muted" style="margin:0 0 8px">Podklady rozvodnice pro laiky podle ČSN EN IEC 61439-3. Tisk i PDF jedou stejným generátorem jako ostatní listy, soubor se stáhne i z telefonu. ${esc(GCHZDbo.DISCLAIMER)}</p>
+  <div style="margin-bottom:8px">${verdictHtml(h)} <button class="btn small" id="goHeat">Otevřít oteplení</button></div>
+  <div class="row"><button class="btn primary" id="btnDboPdf">Stáhnout PDF sady DBO</button><button class="btn" id="btnDboPrint">Tisknout sadu DBO</button></div></div>
+  <div class="card"><h3>Charakteristika rozhraní</h3>
+  <div class="grid3">
+    <label class="field"><span>Un</span><input data-dbo="un" value="${esc(dbo.un)}" placeholder="${p.phases==="3"?"400/230 V":"230 V"}"></label>
+    <label class="field"><span>Kmitočet</span><input data-dbo="freq" value="${esc(dbo.freq)}"></label>
+    <label class="field"><span>Soustava</span><input data-dbo="system" value="${esc(dbo.system)}"></label>
+    <label class="field"><span>Icc</span><input data-dbo="icc" value="${esc(dbo.icc)}" placeholder="${esc(p.shortCircuitCurrent||"doplň")}"></label>
+    <label class="field"><span>Icw</span><input data-dbo="icw" value="${esc(dbo.icw)}" placeholder="doplň, pokud ho udáváš"></label>
+    <label class="field"><span>Uimp</span><input data-dbo="uimp" value="${esc(dbo.uimp)}" placeholder="doplň z návrhu"></label>
+    <label class="field"><span>Stupeň znečištění</span><input data-dbo="pollution" value="${esc(dbo.pollution)}"></label>
+    <label class="field"><span>Prostředí</span><input data-dbo="environment" value="${esc(dbo.environment)}"></label>
+    <label class="field"><span>Způsob připojení</span><input data-dbo="connection" value="${esc(dbo.connection)}"></label>
+  </div>
+  <p class="hint">InA, IP, IK a výrobní údaje se berou z Nastavení rozvaděče. Prázdné Icc, Icw a Uimp se na listu vypíšou jako „doplň“ — appka je nevymýšlí.</p></div>
+  <div class="card"><h3>Protokol o kusovém ověření</h3>
+  <p class="hint" style="margin-top:0">Prohlídka je předvyplněná jako vyhovuje. Před podpisem ji projdi a případně přepni.</p>
+  <div class="grid2">${checks}</div>
+  <div class="grid3">
+    <label class="field"><span>Spojitost PE [Ω]</span><input data-dbo="peOhm" value="${esc(dbo.peOhm)}" placeholder="např. 0,12"></label>
+    <label class="field"><span>Riso při 500 V DC [MΩ]</span><input data-dbo="risoMohm" value="${esc(dbo.risoMohm)}" placeholder="např. >50"></label>
+    <label class="field"><span>Měřicí přístroj</span><input data-dbo="meter" value="${esc(dbo.meter)}" placeholder="typ a výrobní číslo"></label>
+    <label class="field"><span>Datum ověření</span><input data-dbo="verifyDate" type="date" value="${esc(dbo.verifyDate)}"></label>
+    <label class="field"><span>Podpis výrobce (jméno)</span><input data-dbo="signature" value="${esc(dbo.signature)}"></label>
+  </div></div>
+  ${catalogCardHtml()}`;
+  $("#goHeat").onclick=()=>{ui.tab="heating";render();};
+  $("#btnDboPdf").onclick=async()=>{try{download((slug(p.name)||"rozvadec")+"-dbo.pdf",await pagesToPdf(docDbo(p)));}catch(e){alert("PDF se nepodařilo vytvořit: "+e.message);}};
+  $("#btnDboPrint").onclick=()=>printPages(docDbo(p));
+  el.querySelectorAll("[data-dbo]").forEach(inp=>inp.addEventListener("change",()=>{const k=inp.dataset.dbo;patchDbo(d=>{d[k]=inp.value;});}));
+  el.querySelectorAll("[data-check]").forEach(sel=>sel.onchange=()=>{const k=sel.dataset.check;patchDbo(d=>{d.checks[k]=sel.value;});});
+  wireCatalog(el);
+}
+function catalogCardHtml(){
+  const enc=GCHZDbo.allEnclosures();
+  const dev=GCHZDbo.allDevices();
+  const rowE=e=>`<tr><td>${esc(e.maker||"")} ${esc(e.series||"")}</td><td>${esc(e.type||"")}</td><td>${e.rows&&e.modulesPerRow?esc(e.rows+"×"+e.modulesPerRow):"—"}</td><td>${esc(e.ip||"—")}</td><td class="r">${e.pvMax==null?"doplň z katalogového listu":esc(String(e.pvMax).replace(".",","))}</td><td>${e.builtin?"vestavěné":`<button class="btn small" data-edit-enc="${esc(e.id)}">Upravit</button> <button class="btn small danger" data-del-enc="${esc(e.id)}">Smazat</button>`}</td></tr>`;
+  const rowD=d=>`<tr><td>${esc(d.label)}</td><td class="r">${d.modules==null?"—":esc(String(d.modules).replace(".",","))}</td><td class="r">${d.inA==null?"—":esc(String(d.inA).replace(".",","))}</td><td>${esc(d.poleText||"—")}</td><td class="r">${d.pvW==null?"doplň z katalogového listu":esc(String(d.pvW).replace(".",","))}</td><td>${d.builtin?"vestavěné":`<button class="btn small" data-edit-dev="${esc(d.id)}">Upravit</button> <button class="btn small danger" data-del-dev="${esc(d.id)}">Smazat</button>`}</td></tr>`;
+  return `<div class="card"><h3>Katalogy</h3>
+  <p class="hint" style="margin-top:0">Vestavěné hodnoty jsou z katalogových listů a uložené zvlášť od rozvaděčů, ať je slučování záloh nesmaže. Vlastní položku přidáš, upravíš nebo smažeš. Kde Pv není, výpočet bez ručního zadání neprojde.</p>
+  <div class="row" style="margin-bottom:8px"><button class="btn" id="addEnc">+ Vlastní skříň</button><button class="btn" id="addDev">+ Vlastní přístroj</button><input class="search" id="catQ" placeholder="Filtrovat katalog…"></div>
+  <h4>Skříně (${enc.length})</h4>
+  <div style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:8px"><table class="tbl" id="encTable"><thead><tr><th>Řada</th><th>Typ</th><th>Řady</th><th>IP</th><th class="r">Pv,max [W]</th><th></th></tr></thead><tbody>${enc.map(rowE).join("")}</tbody></table></div>
+  <h4>Přístroje (${dev.length})</h4>
+  <div style="max-height:280px;overflow:auto;border:1px solid var(--border);border-radius:8px"><table class="tbl" id="devTable"><thead><tr><th>Typ</th><th class="r">Moduly</th><th class="r">In [A]</th><th>Póly</th><th class="r">Pv [W]</th><th></th></tr></thead><tbody>${dev.map(rowD).join("")}</tbody></table></div></div>`;
+}
+function wireCatalog(el){
+  const q=$("#catQ");
+  if(q)q.oninput=()=>{const s=q.value.trim().toLowerCase();el.querySelectorAll("#encTable tbody tr, #devTable tbody tr").forEach(tr=>{tr.style.display=!s||tr.textContent.toLowerCase().indexOf(s)>=0?"":"none";});};
+  $("#addEnc").onclick=()=>enclosureForm(null);
+  $("#addDev").onclick=()=>deviceForm(null);
+  el.querySelectorAll("[data-edit-enc]").forEach(b=>b.onclick=()=>{const e=GCHZDbo.allEnclosures().find(x=>x.id===b.dataset.editEnc);if(e&&!e.builtin)enclosureForm(e);});
+  el.querySelectorAll("[data-del-enc]").forEach(b=>b.onclick=()=>openConfirm("Smazat vlastní skříň?","Vestavěná skříň zůstane. Tahle vlastní položka zmizí z katalogu.",async()=>{await GCHZDbo.deleteEnclosure(b.dataset.delEnc);render();}));
+  el.querySelectorAll("[data-edit-dev]").forEach(b=>b.onclick=()=>{const e=GCHZDbo.allDevices().find(x=>x.id===b.dataset.editDev);if(e&&!e.builtin)deviceForm(e);});
+  el.querySelectorAll("[data-del-dev]").forEach(b=>b.onclick=()=>openConfirm("Smazat vlastní přístroj?","Vestavěný přístroj zůstane.",async()=>{await GCHZDbo.deleteDevice(b.dataset.delDev);render();}));
+}
+function enclosureForm(e){
+  const v=e||{maker:"",series:"",type:"",rows:"",modulesPerRow:"",modules:"",ip:"",ik:"",pvMax:"",deltaT:"",mount:"",source:"",sourceUrl:"",note:""};
+  openForm({title:e?"Upravit skříň":"Vlastní skříň",fields:[
+    {name:"maker",label:"Výrobce"},{name:"series",label:"Řada"},{name:"type",label:"Typ",required:true},
+    {name:"rows",label:"Počet řad",type:"number"},{name:"modulesPerRow",label:"Modulů na řadu",type:"number"},{name:"modules",label:"Modulů celkem",type:"number"},
+    {name:"ip",label:"IP"},{name:"ik",label:"IK"},
+    {name:"pvMax",label:"Pv,max [W]",hint:"Nech prázdné, pokud hodnotu nemáš z katalogového listu. Výpočet pak bez ručního zadání neprojde."},
+    {name:"deltaT",label:"Podmínka ΔT",placeholder:"např. 30 K"},
+    {name:"mount",label:"Montáž",type:"select",options:[{value:"",label:"—"},{value:"zapuštěný",label:"Zapuštěný"},{value:"nástěnný",label:"Nástěnný"}]},
+    {name:"source",label:"Zdroj",hint:"Název katalogového listu."},{name:"sourceUrl",label:"URL zdroje"},{name:"note",label:"Poznámka"}
+  ],values:v,onSubmit:async val=>{val.id=e&&e.id;try{await GCHZDbo.saveEnclosure(val);render();toast("Skříň je v katalogu.");}catch(err){alert(err.message);}}});
+}
+function deviceForm(e){
+  const v=e||{maker:"OEZ",family:"Vlastní",kind:"mcb",label:"",char:"B",inA:"",poles:"1",modules:"1",sensitivityMa:"",pvPerPole:"",pvW:"",source:"",note:""};
+  openForm({title:e?"Upravit přístroj":"Vlastní přístroj",fields:[
+    {name:"label",label:"Označení",required:true,placeholder:"např. LTN-16B-1"},
+    {name:"maker",label:"Výrobce"},{name:"family",label:"Řada"},
+    {name:"kind",label:"Druh",type:"select",options:[{value:"mcb",label:"Jistič"},{value:"rccb",label:"Proudový chránič"},{value:"rcbo",label:"Jističochránič"},{value:"other",label:"Jiný"}]},
+    {name:"inA",label:"In [A]"},{name:"char",label:"Charakteristika",placeholder:"B, C nebo prázdné"},
+    {name:"poles",label:"Póly pro násobení Pv",type:"number"},{name:"modules",label:"Moduly"},
+    {name:"sensitivityMa",label:"IΔn [mA]",hint:"Jen u chrániče."},
+    {name:"pvPerPole",label:"Pv na pól [W]",hint:"Když vyplníš i póly a celkové Pv necháš prázdné, dopočte se součin."},
+    {name:"pvW",label:"Pv celkem [W]",hint:"Nech prázdné, pokud hodnotu nemáš. Výpočet pak u tohoto přístroje neprojde."},
+    {name:"source",label:"Zdroj"},{name:"note",label:"Poznámka"}
+  ],values:v,onSubmit:async val=>{val.id=e&&e.id;try{await GCHZDbo.saveDevice(val);render();toast("Přístroj je v katalogu.");}catch(err){alert(err.message);}}});
+}
+function sheetTable(area,title,rows){
+  const width=area.right-area.left;
+  const cols=[{label:"Údaj",w:62},{label:"Hodnota",w:width-62}];
+  const nodes=[];
+  if(title)nodes.push({h:7,draw:y=>tx(area.left,y+4.5,2.8,title,{bold:true})});
+  nodes.push({h:7.4,repeatHeader:true,draw:y=>tableHeader(area,cols,y)});
+  rows.forEach(function(r){
+    const cells=[r[0],r[1]];
+    const h=rowHeight(cols,cells);
+    nodes.push({h:h,tableRow:true,draw:y=>tableRow(area,cols,cells,y,h)});
+  });
+  return nodes;
+}
+function interfaceItems(p){
+  const W=210,H=297,area=drawingArea(W,H);
+  const dbo=window.GCHZDbo?GCHZDbo.normDbo(p.dbo):{};
+  const h=dboHeat(p);
+  const show=v=>{const s=String(v==null?"":v).trim();return s||"doplň";};
+  const enc=h&&h.enclosure?GCHZDbo.enclosureLabel(h.enclosure):(p.enclosureName||"");
+  const rows=[
+    ["Jmenovité napětí Un",show(dbo.un||(p.phases==="3"?"400/230 V AC":"230 V AC"))],
+    ["Jmenovitý kmitočet fn",show(dbo.freq||"50 Hz")],
+    ["Jmenovitý proud rozvaděče InA",show(dboIna(p))],
+    ["Součinitel soudobosti RDF",h&&h.items.length?String(h.rdf).replace(".",","):"doplň"],
+    ["Zkratová odolnost Icc",show(p.shortCircuitCurrent||dbo.icc)],
+    ["Krátkodobý výdržný proud Icw",show(dbo.icw)],
+    ["Impulzní výdržné napětí Uimp",show(dbo.uimp)],
+    ["Soustava",show(dbo.system||"TN-C-S")],
+    ["Krytí IP",show(p.ipRating)],
+    ["Stupeň IK",show(p.ikRating)],
+    ["Způsob připojení",show(dbo.connection)],
+    ["Prostředí",show(dbo.environment)],
+    ["Stupeň znečištění",show(dbo.pollution)],
+    ["Montáž",show(p.mountType)],
+    ["Skříň",show(enc)],
+    ["Norma","ČSN EN IEC "+(p.standard||"61439-3")+" (DBO, obsluha laikem)"]
+  ];
+  return packFlow("Charakteristika rozhraní",W,H,{h:0.2,draw:()=>""},[disclaimerNode(area)].concat(sheetTable(area,"Rozhraní rozvaděče",rows)));
+}
+function heatingItems(p){
+  const W=210,H=297,area=drawingArea(W,H);
+  const h=dboHeat(p)||{items:[],reasons:["Výpočet není k dispozici."],status:"incomplete",total:null,pvMax:null,base:null,reserveAdd:null,sumOut:null,sumIn:null,rdf:"",outCount:0};
+  const width=area.right-area.left;
+  const cols=[
+    {label:"Položka",w:width-78},
+    {label:"Role",w:22},
+    {label:"Pv [W]",w:20,align:"end"},
+    {label:"RDF",w:14,align:"end"},
+    {label:"Podíl",w:22,align:"end"}
+  ];
+  const nodes=[disclaimerNode(area)];
+  const head=[
+    ["Skříň",h.enclosure?GCHZDbo.enclosureLabel(h.enclosure):(p.enclosureName||"doplň")],
+    ["Pv,max skříně",h.pvMax==null?"doplň z katalogového listu":GCHZDbo.fmtW(h.pvMax)+(h.enclosure&&h.enclosure.deltaT?" (ΔT "+h.enclosure.deltaT+")":"")],
+    ["Vývodové obvody",String(h.outCount)],
+    ["RDF vývodů",String(h.rdf).replace(".",",")+(h.rdfIsManual?" ručně":" dopočet")],
+    ["Součet Pv vývodů",GCHZDbo?GCHZDbo.fmtW(h.sumOut):""],
+    ["Součet Pv přívodů (RDF 1)",GCHZDbo?GCHZDbo.fmtW(h.sumIn):""],
+    ["Základ před rezervou",GCHZDbo?GCHZDbo.fmtW(h.base):""],
+    ["Rezerva vodičů a svorek",GCHZDbo?GCHZDbo.fmtW(h.reserveAdd):""],
+    ["Celková ztráta",GCHZDbo?GCHZDbo.fmtW(h.total):""],
+    ["Výsledek",h.status==="ok"?"VYHOVUJE":h.status==="bad"?"NEVYHOVUJE":"NELZE POSOUDIT"]
+  ];
+  head.forEach(function(r){nodes.push.apply(nodes,sheetTable(area,"",[r]).slice(1));});
+  nodes.push({h:6,draw:y=>tx(area.left,y+4,2.5,"Položky",{bold:true})});
+  nodes.push({h:7.4,repeatHeader:true,draw:y=>tableHeader(area,cols,y)});
+  (h.items||[]).forEach(function(it){
+    const cells=[it.name+(it.deviceText?" · "+it.deviceText:""),it.role==="in"?"přívod":"vývod",it.pv==null?"chybí":String(it.pv).replace(".",","),String(it.rdf).replace(".",","),it.contribution==null?"—":String(it.contribution).replace(".",",")];
+    const hh=rowHeight(cols,cells);
+    nodes.push({h:hh,tableRow:true,draw:y=>tableRow(area,cols,cells,y,hh)});
+  });
+  (h.reasons||[]).forEach(function(r){
+    const lines=wrapLines(r,width,2.3,false);
+    nodes.push({h:lines.length*3+1,draw:y=>lines.map((line,i)=>tx(area.left,y+3+i*3,2.3,line)).join("")});
+  });
+  if(h.enclosure&&h.enclosure.source){
+    const lines=wrapLines("Zdroj Pv,max: "+h.enclosure.source+(h.enclosure.sourceUrl?" "+h.enclosure.sourceUrl:""),width,2.05,false);
+    nodes.push({h:lines.length*2.7+2,draw:y=>lines.map((line,i)=>tx(area.left,y+2.6+i*2.7,2.05,line,{fill:"#333"})).join("")});
+  }
+  return packFlow("Výpočet oteplení",W,H,{h:0.2,draw:()=>""},nodes);
+}
+function routineItems(p){
+  const W=210,H=297,area=drawingArea(W,H);
+  const dbo=window.GCHZDbo?GCHZDbo.normDbo(p.dbo):{checks:{},peOhm:"",risoMohm:"",meter:"",verifyDate:"",signature:""};
+  const word=v=>v==="ok"?"vyhovuje":v==="nok"?"nevyhovuje":"neposuzováno";
+  const rows=(window.GCHZDbo?GCHZDbo.CHECKS:[]).map(c=>[c[1],word(dbo.checks[c[0]])]);
+  rows.push(["Spojitost ochranného obvodu PE",dbo.peOhm?dbo.peOhm+" Ω":"doplň"]);
+  rows.push(["Izolační odpor při 500 V DC",dbo.risoMohm?dbo.risoMohm+" MΩ":"doplň"]);
+  rows.push(["Měřicí přístroj",dbo.meter||"doplň"]);
+  rows.push(["Datum",dbo.verifyDate?fmtDate(dbo.verifyDate):"doplň"]);
+  rows.push(["Výrobce / podpis",((db.company&&db.company.name)||"")+(dbo.signature?" · "+dbo.signature:"")||"doplň"]);
+  const nodes=[disclaimerNode(area)];
+  nodes.push({h:8,draw:y=>tx(area.left,y+4,2.5,"Prohlídka je předvyplněná. Platí až po kontrole a podpisu výrobce.",{})});
+  nodes.push.apply(nodes,sheetTable(area,"Kusové ověření",rows));
+  nodes.push({h:16,draw:y=>tx(area.left,y+8,2.6,"Podpis výrobce: ........................................",{})});
+  return packFlow("Protokol o kusovém ověření",W,H,{h:0.2,draw:()=>""},nodes);
+}
+function declarationItems(p){
+  const W=210,H=297,area=drawingArea(W,H);
+  const c=db.company||{};
+  const dbo=window.GCHZDbo?GCHZDbo.normDbo(p.dbo):{};
+  const who=[c.name,c.ico?("IČO "+c.ico):"",c.address,c.phone].filter(Boolean).join(", ")||"doplň údaje firmy v Nastavení";
+  const paras=[
+    ["EU prohlášení o shodě",3.3,true],
+    ["Vydané podle zákona č. 90/2016 Sb., o posuzování shody stanovených výrobků při jejich dodávání na trh, a nařízení vlády č. 118/2016 Sb., o posuzování shody elektrických zařízení určených pro používání v určitých mezích napětí.",2.45,false],
+    ["Výrobce: "+who,2.5,false],
+    ["Výrobek: rozvodnice nízkého napětí určená k obsluze laikem (DBO) „"+(p.name||"rozvaděč")+"“"+(p.serialNumber?", výrobní číslo "+p.serialNumber:"")+(p.job?", zakázka "+p.job:"")+".",2.5,false],
+    ["Výrobce prohlašuje, že tento rozvaděč je ve shodě se základními požadavky uvedených předpisů. Při posouzení byly použity ČSN EN IEC 61439-1 a ČSN EN IEC 61439-3.",2.5,false],
+    ["Ověření návrhu je v této sadě doložené výpočtem oteplení (ztrátový výkon vestavěných přístrojů se součinitelem soudobosti RDF a rezervou na vnitřní vodiče a svorky, porovnaný s Pv,max skříně). Kusové ověření je v přiloženém protokolu.",2.5,false],
+    ["Odpovědnost za shodu nese podepisující výrobce. Aplikace list jen připraví. Bez podpisu výrobce to není vydané prohlášení.",2.5,true],
+    [window.GCHZDbo?GCHZDbo.DISCLAIMER:"Aplikace je pomůcka. Odpovědnost nese výrobce rozvaděče.",2.3,false],
+    ["Datum: "+(dbo.verifyDate?fmtDate(dbo.verifyDate):"....................")+"     Jméno: "+(dbo.signature||"...................."),2.5,false],
+    ["Podpis výrobce: ........................................",2.6,false]
+  ];
+  const nodes=[disclaimerNode(area)];
+  const width=area.right-area.left;
+  paras.forEach(function(par){
+    const lines=wrapLines(par[0],width,par[1],par[2]);
+    nodes.push({h:lines.length*(par[1]+0.85)+2.2,draw:y=>lines.map((line,i)=>tx(area.left,y+par[1]+i*(par[1]+0.7),par[1],line,{bold:par[2]})).join("")});
+  });
+  return packFlow("EU prohlášení o shodě",W,H,{h:0.2,draw:()=>""},nodes);
+}
+function dboBundleItems(p){
+  return [...nameplateItems(p),...interfaceItems(p),...heatingItems(p),...routineItems(p),...declarationItems(p),...sldItems(p),...railItems(p),...circuitItems(p)];
+}
+
 /* ===== start ===== */
 let pendingOpen=null;
 async function bootStore(){
+  try{ if(window.GCHZDbo) await GCHZDbo.load(); }catch(e){}
   let idb=null;
   try{ if(window.GCHZLib) idb=await GCHZLib.getKv("board-db"); }catch(e){}
   let ls=null,bak=null;
@@ -1956,7 +2290,7 @@ window.addEventListener("storage",e=>{
 });
 window.addEventListener("pagehide",()=>{if(!storeReady||!db)return;try{localStorage.setItem(STORE_KEY,JSON.stringify(db));}catch(e){}});
 bootStore();
-window.__rozvadec={get db(){return db;},ui,render,mutate,arrange,computed,buildSheets,DOCS,pagesToPdf,panelPdf,docAll,docSingleLine,docRail,docCircuits,docBom,docNameplate,designate,importJsonText,dbJsonBlob,getPanel,demoPanel,autoDesign,addPreset,dropEntry,railRows,bootStore};
+window.__rozvadec={get db(){return db;},ui,render,mutate,arrange,computed,buildSheets,DOCS,pagesToPdf,panelPdf,docAll,docDbo,docSingleLine,docRail,docCircuits,docBom,docNameplate,docInterface,docHeating,docRoutine,docDeclaration,designate,importJsonText,dbJsonBlob,getPanel,demoPanel,autoDesign,addPreset,dropEntry,railRows,bootStore};
 </script>
 </body>
 </html>
